@@ -12,6 +12,8 @@
 
 ### 🚀 关于 Introduction
 
+本分支新增了可在 NAS 后台运行的 8080 Web 服务。安装、登录、CookieCloud 和 Windows/macOS 配置请见 [Web 服务部署指南](WEB.md)。
+
 PT-depiler 是在原 [PT-Plugin-Plus](https://github.com/pt-plugins/PT-Plugin-Plus) 基础上，
 基于浏览器最新的 [Manifest v3](https://developer.chrome.com/docs/extensions/develop/migrate/what-is-mv3) 标准开发的一款浏览器插件（Web Extensions），
 一个可以提升 PT 站点使用效率的工具。

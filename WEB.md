@@ -1,0 +1,53 @@
+# PT-depiler Web
+
+这个分支可以在 NAS 的 8080 端口运行 Vue/Vuetify 页面。Node 处理管理员登录，后台 Chromium 运行 PT-depiler 扩展，二者通过本机 `ptd-host` 通信。站点请求、Cookie 与配置由同一个专用浏览器配置文件管理。日常使用只需打开 Web 页面。
+
+## NAS 安装
+
+需要支持 Linux 容器的 Docker Engine 和 Docker Compose v2。首次构建要联网获取 Chromium、锁定的 Node/Rust 依赖和配套的 ptd-cli 提交。请先确认 8080 端口可用。
+
+```sh
+git clone --branch feature/web-bridge https://github.com/justmagic7211/PT-depiler.git
+cd PT-depiler
+(umask 077 && test ! -e .env && printf 'PTD_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env)
+docker compose up --build -d
+docker compose ps
+```
+
+首次安装生成的管理员密码保存在本机 `.env`。打开 **http://NAS-IP:8080**，使用这个密码登录。首次加载时等待页面显示“扩展已连接”。如果启动失败，运行 `docker compose logs --tail=80`。Compose 的健康状态检查 HTTP 服务；登录后的连接状态会实际调用扩展。
+
+### 首次搜索
+
+1. 在“站点”选择内置的站点并启用搜索。站点目录来自当前扩展版本。在 Web 端可以启停站点及搜索。
+2. 选择该站点，录入自己的 Cookie，格式为 `name=value; name2=value2`。手动导入按站点的内置 HTTPS 主机写入会话 Cookie，浏览器会话结束后可能需要重新导入。
+3. 如果已有 CookieCloud，可在对应页面填写 **HTTPS** 服务地址、UUID 和解密密码，保存后执行同步。同步读取兼容上游 OpenSSL/AES 格式的 `cookie_data` 并导入已配置域名的有效 Cookie。该功能通过按钮按需拉取。导入后 Web 只返回条数。
+4. 在搜索页输入关键词，可选站点并查看每个站点的结果数量和状态。登录失效、站点要求额外的 API 参数、或站点要求在浏览器完成验证时，按对应提示处理。只支持搜索配置中的字段；还需填写站点专属参数时可使用原扩展设置页。
+
+首期 Web 页面覆盖站点列表、站点开关、Cookie、CookieCloud 和搜索。下载器管理、统计、计划任务和完整备份仍由原扩展页面提供。
+
+### 数据、端口与反向代理
+
+Compose 使用名为 `profile` 的卷保存 Chromium 配置。更新时在同一项目目录运行 `git pull --ff-only`、`docker compose up --build -d`。普通 `docker compose down` 保留数据卷，`down -v` 会将其删除。备份卷前先停止容器。CookieCloud 密码保存在扩展的本地存储，备份卷也包含站点凭据。
+
+HTTP 适合可信局域网。跨网络使用时，请在反向代理启用 HTTPS，并在 `.env` 增加 `PTD_PUBLIC_ORIGIN=https://你的域名`。本机反向代理还可设置 `PTD_LISTEN_IP=127.0.0.1`。按上述命令重建或重启服务后，用新的公开地址登录。会话有效期 8 小时，服务重启需要重新登录。
+
+容器以普通用户运行。Chromium 使用虚拟显示器和进程沙箱。宿主机需支持用户命名空间，Compose 使用的 seccomp 配置随仓库提供。Web 的登录会话只在 Node 进程内存中保存。
+
+## Windows 和 macOS
+
+可以继续使用同一套 Docker Compose 部署。若希望直接连接本机的 Chromium 系浏览器，按以下步骤安装。新机器建议使用专用浏览器配置，重新通过 CookieCloud 导入登录状态。浏览器的 Cookie 加密与操作系统有关，跨平台直接复制配置目录可能无法恢复登录。
+
+1. 安装 Git、Node 24 或更高、pnpm 12.18.0 和 Rust。克隆本分支，在 PT-depiler 目录运行 `pnpm install --frozen-lockfile`、`pnpm build:bridge`、`pnpm build:web`。
+2. 克隆 `https://github.com/justmagic7211/ptd-cli.git`，切换到 `ccf4bee07402a1b11a9a7ba9b93a2f7e7151680b` 并执行 `cargo build --release --locked`。`ptd` 与 `ptd-host` 生成在 `target/release`，请将两者放在同一固定目录。
+3. 用刚构建的 `ptd` 运行 `ptd install --browser chrome --extension-id nepgkgeeaolkajdanjhgdpcemohmickc`。使用 Edge 时把 `chrome` 换为 `edge`。完全退出并重新打开目标浏览器。在扩展管理页开启开发者模式，选择“加载已解压的扩展”，选择 `dist-bridge`。
+4. 在 PT-depiler 目录设置环境变量 `PTD_ADMIN_PASSWORD`，运行 `pnpm start:web`，访问 **http://127.0.0.1:8080**。Windows PowerShell 用 `$env:PTD_ADMIN_PASSWORD = '你的随机密码'`，macOS 用 `export PTD_ADMIN_PASSWORD='你的随机密码'`。如需局域网访问该桌面服务，可显式设置 `PTD_BIND=0.0.0.0`。同时运行多个浏览器实例时，可用 `ptd status` 找到目标实例，将完整 ID 设为 `PTD_INSTANCE`。
+
+浏览器进程和 Node 进程需同时运行。可以最小化窗口。完全退出浏览器后，Web 页面会提示未连接。原 Chrome 与 Firefox 扩展的构建命令分别为 `pnpm build:dist` 和 `pnpm build:dist-firefox`。专用的 `dist-bridge` 有固定扩展 ID，并在安装时要求原生通信权限。
+
+## 验证与来源
+
+- `pnpm exec vue-tsc --noEmit` 检查扩展类型，`pnpm test:web` 验证会话、IPC、Cookie 域限制、CookieCloud 解密、站点配置和聚合搜索。
+- `node web-tests/parser-run.mjs` 用离线 HTML 样本验证 NexusPHP、Unit3D 和 Gazelle 的搜索解析器。设置 `PTD_TEST_BROWSER` 指向已安装的 Chromium、Chrome 或 Edge 后，`node web-tests/browser-smoke.mjs` 会在临时浏览器配置中验证构建后的 Web 页面。
+- 此分支的 GitHub Actions 从 Dockerfile 构建镜像，使用空配置启动 Compose，检查 8080 登录、实际扩展桥接、站点添加、模拟 Cookie 写入及重启后的配置保留。
+- 基于 [PT-depiler 上游提交](https://github.com/pt-plugins/PT-depiler/commit/397e10209e3c10f526b348f88f284cc594d9f82c) 和 [ptd-cli 上游提交](https://github.com/pt-plugins/ptd-cli/commit/896d0ecd26b592f0115fa354a34b7876edfadc32)。PT-depiler 的 MIT 声明见 `LICENSE`，ptd-cli 的 Cargo 清单声明 MIT。Docker 构建使用上述 fork 的固定 Rust 提交。
+- 容器的 seccomp 配置来自 [Microsoft Playwright](https://github.com/microsoft/playwright/blob/a804c193562095b0da20e5d4679fa87e4c8e5563/utils/docker/seccomp_profile.json)，其许可证见 `deploy/LICENSE-playwright`。本分支补充了 `clone3` 返回 ENOSYS 的规则，供 libc 使用兼容调用。
