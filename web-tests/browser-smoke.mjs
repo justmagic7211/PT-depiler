@@ -17,6 +17,8 @@ const rows = [
   { id: "beta", name: "Beta", allowSearch: true, offline: false },
 ];
 const calls = [];
+const tokenField = { name: "token", label: "Token", hint: "在控制台-实验室获取存取令牌并填入此处", required: true };
+const optionalField = { name: "passkey", label: "Passkey", hint: "", required: false };
 let ready = false;
 async function connect() {
   if (!ready) {
@@ -27,13 +29,22 @@ async function connect() {
     calls.push({ method, params });
     if (method === "webSites") return rows;
     if (method === "webCatalog")
-      return [...rows.slice(0, 2), { id: "gamma", name: "Gamma" }].map((site) => ({
+      return [...rows.slice(0, 2), { id: "mteam", name: "M-Team" }].map((site) => ({
         ...site,
         hosts: ["example.invalid"],
+        inputFields: site.id === "mteam" ? [tokenField, optionalField] : site.id === "alpha" ? [optionalField] : [],
       }));
     if (method === "webSaveSite") {
-      const site = { id: params.siteId, name: "Gamma", allowSearch: params.allowSearch, offline: params.offline };
-      const index = rows.findIndex((row) => row.id === site.id);
+      const index = rows.findIndex((row) => row.id === params.siteId);
+      const site = {
+        id: params.siteId,
+        name: "M-Team",
+        allowSearch: params.allowSearch,
+        offline: params.offline,
+        configuredFields: [
+          ...new Set([...(rows[index]?.configuredFields ?? []), ...Object.keys(params.inputSetting ?? {})]),
+        ],
+      };
       rows.splice(index === -1 ? rows.length : index, index === -1 ? 0 : 1, site);
       return { ok: true };
     }
@@ -97,21 +108,33 @@ async function exercisePage() {
     await click("站点管理");
     const picker = await until(() => document.querySelector(".v-autocomplete input"), "site selector");
     picker.focus();
-    await field(".v-autocomplete input", "Gamma");
+    await field(".v-autocomplete input", "M-Team");
     const option = await until(
-      () => [...document.querySelectorAll('[role="option"]')].find((row) => row.textContent.includes("Gamma")),
-      "Gamma option",
+      () => [...document.querySelectorAll('[role="option"]')].find((row) => row.textContent.includes("M-Team")),
+      "M-Team option",
     );
     option.click();
+    await click("添加站点");
+    await text("请填写必填项：Token");
+    await text("在控制台-实验室获取存取令牌并填入此处");
+    await field("input[type=password][name=token]", "fixture-site-token");
+    await field("input[type=password][name=passkey]", "fixture-site-passkey");
     await click("添加站点");
     await text("站点设置已保存");
     await until(
       () =>
         [...document.querySelectorAll(".configured-list button")].some((button) =>
-          button.textContent.includes("Gamma"),
+          button.textContent.includes("M-Team"),
         ),
       "added site",
     );
+    await until(() => document.querySelector("input[name=token]")?.placeholder === "已设置", "redacted token status");
+    if (document.querySelector("input[name=token]").value || document.body.innerText.includes("fixture-site-token")) {
+      throw new Error("Saved token is visible");
+    }
+    await click("保存设置");
+    await text("站点设置已保存");
+    await field("input[name=passkey]", "discard-on-switch");
     const alpha = await until(
       () =>
         [...document.querySelectorAll(".configured-list button")].find((button) =>
@@ -120,11 +143,13 @@ async function exercisePage() {
       "configured site",
     );
     alpha.click();
-    await field("input[type=password]", "sid=fixture-cookie-only");
+    await until(() => !document.querySelector("input[name=token]"), "switched sites");
+    if (document.querySelector("input[name=passkey]").value) throw new Error("Draft moved across sites");
+    await field(".subform input[type=password]", "sid=fixture-cookie-only");
     await click("导入至本站点");
     await text("已导入 1 个 Cookie");
     if (
-      document.querySelector("input[type=password]").value ||
+      document.querySelector(".subform input[type=password]").value ||
       document.body.innerText.includes("fixture-cookie-only")
     ) {
       throw new Error("Cookie field was not cleared");
@@ -178,6 +203,10 @@ try {
     { timeout: 90000, maxBuffer: 4 * 1024 * 1024, windowsHide: true },
   );
   assert.equal(stdout.match(/<html[^>]* data-smoke="([^"]+)"/)?.[1], "passed");
+  const saves = calls.filter((call) => call.method === "webSaveSite");
+  assert.equal(saves.length, 2);
+  assert.deepEqual({ ...saves[0].params.inputSetting }, { token: "fixture-site-token", passkey: "fixture-site-passkey" });
+  assert.deepEqual(saves[1].params.inputSetting ?? {}, {});
   assert.deepEqual(
     calls.filter((call) => call.method === "webImportCookies"),
     [{ method: "webImportCookies", params: { siteId: "alpha", cookies: "sid=fixture-cookie-only" } }],

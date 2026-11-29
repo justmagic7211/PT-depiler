@@ -47,7 +47,7 @@ export async function getSiteUserConfig(siteId: TSiteID, flush = false) {
     storedSiteUserConfig.merge ??= {};
   }
 
-  logger({ msg: `getSiteUserConfig for ${siteId}`, data: storedSiteUserConfig });
+  logger({ msg: `getSiteUserConfig for ${siteId}` });
   return storedSiteUserConfig;
 }
 
@@ -81,7 +81,7 @@ export async function getSiteInstance<TYPE extends "private" | "public">(
     storedSiteUserConfig = await getSiteUserConfig(siteId);
   }
 
-  logger({ msg: `getSiteInstance for ${siteId}`, data: storedSiteUserConfig });
+  logger({ msg: `getSiteInstance for ${siteId}` });
   return await createSiteInstance<TYPE>(siteId, storedSiteUserConfig);
 }
 

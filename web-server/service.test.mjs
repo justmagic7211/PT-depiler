@@ -29,8 +29,20 @@ async function fixture(t) {
       calls.push({ method, params });
       let result;
       let error;
-      if (method === "webSites") result = rows.map((row) => ({ ...row, name: row.id, secret: "private-marker" }));
-      else if (method === "webCatalog") result = rows.map((row) => ({ ...row, hosts: ["example.invalid"] }));
+      if (method === "webSites") result = rows.map((row) => ({
+        ...row, name: row.id, secret: "private-marker",
+        configuredFields: ["passkey", "private-marker"], inputSetting: { passkey: "private-marker" },
+      }));
+      else if (method === "webCatalog") result = rows.map((row) => ({
+        ...row, hosts: ["example.invalid"],
+        inputFields: [
+          { name: row.id === "one" ? "passkey" : "apiKey", label: "Key", hint: "Account settings", required: true, value: "private-marker" },
+          { name: "constructor", label: "unsafe" },
+        ],
+      }));
+      else if (method === "webSaveSite" && params.inputSetting?.passkey === "reject-private-marker") {
+        error = { code: "EXTENSION_ERROR", message: params.inputSetting.passkey };
+      }
       else if (method === "getSiteSearchResult" && params.siteId === "one") result = {
         status: 3, data: [{
           id: 345, title: "A", size: 1024, link: "private-marker", url: "https://example.invalid/details.php?id=345&passkey=private-marker",
@@ -110,6 +122,35 @@ test("aggregate filters offline sites, preserves partial results and removes tok
     { siteId: "one", keyword: "test" }, { siteId: "two", keyword: "test" },
   ]);
   assert.equal((await request("/api/search", { keyword: "t", siteIds: ["offline"] })).status, 400);
+});
+
+test("site credentials are write-only, declared per site, and merged only when submitted", async (t) => {
+  const { request, login, calls } = await fixture(t);
+  await login();
+  const catalog = await (await request("/api/catalog")).json();
+  assert.deepEqual(catalog[0].inputFields, [{ name: "passkey", label: "Key", hint: "Account settings", required: true }]);
+  const sites = await (await request("/api/sites")).json();
+  assert.deepEqual(sites.map((site) => site.configuredFields), [["passkey"], [], []]);
+  assert.equal(JSON.stringify([catalog, sites]).includes("private-marker"), false);
+  const base = { siteId: "one", allowSearch: true, offline: false };
+  for (const inputSetting of [
+    { apiKey: "private-marker" }, { ["__proto__"]: "private-marker" }, { constructor: "private-marker" },
+    { passkey: "  " }, { passkey: [] }, { passkey: "private-marker\r" }, { passkey: "private-marker\u0081" },
+    { passkey: "界".repeat(1366) }, [], null,
+  ]) {
+    const rejected = await request("/api/sites", { ...base, inputSetting });
+    assert.equal(rejected.status, 400);
+    assert.equal((await rejected.text()).includes("private-marker"), false);
+  }
+  assert.equal(calls.filter((c) => c.method === "webSaveSite").length, 0);
+  assert.deepEqual(await (await request("/api/sites", base)).json(), { ok: true });
+  assert.deepEqual(calls.at(-1).params, base);
+  const edit = { ...base, inputSetting: { passkey: "new-private-marker" } };
+  assert.deepEqual(await (await request("/api/sites", edit)).json(), { ok: true });
+  assert.deepEqual(calls.at(-1), { method: "webSaveSite", params: edit });
+  const failed = await request("/api/sites", { ...base, inputSetting: { passkey: "reject-private-marker" } });
+  assert.equal(failed.status, 503);
+  assert.equal((await failed.text()).includes("private-marker"), false);
 });
 
 test("IPC discovery reports a stale registration and timeout", async (t) => {

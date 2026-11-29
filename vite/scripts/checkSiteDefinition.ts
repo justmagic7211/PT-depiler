@@ -784,7 +784,7 @@ function checkSiteDefinition(file: string, seenIds: Map<string, string>, knownSc
  * 索引条目里除「可查询的固定属性」之外的键：都是从固定属性派生出来的标志 / 摘要。
  * 注意 `id` **不在这里** —— 它是索引的 key，条目本身不再存一份。
  */
-const DERIVED_ENTRY_KEYS = ["hasUserInputSettingMeta", "hasSearch", "hasUserInfo", "searchEntries"];
+const DERIVED_ENTRY_KEYS = ["hasUserInputSettingMeta", "inputFields", "hasSearch", "hasUserInfo", "searchEntries"];
 
 /**
  * 每个固定属性都给一个真值，保证抽取函数里的 `if` 全部命中。

@@ -57,7 +57,15 @@ export function pickSiteMetadataIndexEntry(metadata: ISiteMetadata): ISiteMetada
   if (metadata.tags?.length) entry.tags = metadata.tags;
   if (metadata.version !== undefined) entry.version = metadata.version;
   if (metadata.description) entry.description = metadata.description;
-  if (metadata.userInputSettingMeta) entry.hasUserInputSettingMeta = true;
+  if (metadata.userInputSettingMeta) {
+    entry.hasUserInputSettingMeta = true;
+    entry.inputFields = metadata.userInputSettingMeta.map(({ name, label, hint, required }) => ({
+      name,
+      label,
+      hint,
+      required,
+    }));
+  }
   if (checkSiteMetadataAllow(metadata, "search")) entry.hasSearch = true;
   if (checkSiteMetadataAllow(metadata, "userInfo")) entry.hasUserInfo = true;
   if (metadata.searchEntry) {

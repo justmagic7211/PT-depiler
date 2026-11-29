@@ -41,7 +41,9 @@ const output = await build({
       },
       load(id) {
         if (id === "\0virtual:fixture-messaging")
-          return 'export function sendMessage() { throw new Error("Unexpected extension RPC in parser test"); }';
+          return `export async function sendMessage(method) {
+            if (!["updateDNRSessionRules", "removeDNRSessionRuleById"].includes(method)) throw new Error("Unexpected extension RPC in parser test");
+          }`;
       },
     },
   ],
@@ -74,8 +76,8 @@ try {
   );
   if (proc.error) throw proc.error;
   assert.equal(proc.status, 0, proc.stderr.slice(-1000));
-  assert.match(proc.stdout, /<pre id="result" data-status="passed">NexusPHP, Unit3D, Gazelle<\/pre>/);
-  console.log("NexusPHP, Unit3D, Gazelle passed in Chromium (synthetic HTML search responses).");
+  assert.match(proc.stdout, /<pre id="result" data-status="passed">NexusPHP, Unit3D, Gazelle, M-Team<\/pre>/);
+  console.log("NexusPHP, Unit3D, Gazelle HTML search parsing and M-Team API token transport passed in Chromium.");
 } finally {
   await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
 }

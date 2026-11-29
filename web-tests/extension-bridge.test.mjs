@@ -15,6 +15,9 @@ const aliases = new Map([
     source(`export const siteMetadataIndex = {
     a:{name:"First",urls:["https://one.example/"],hasSearch:true},
     b:{name:"Second",urls:["https://two.example/"],hasSearch:true},
+    keyed:{name:"Keyed",urls:["https://keys.example/"],hasSearch:true,inputFields:[
+      {name:"rsskey",label:"RSS key",hint:"RSS settings",required:false},
+      {name:"apiKey",label:"API key",hint:"Account settings",required:true}]},
     retired:{name:"Retired",urls:["https://old.example/"],isDead:true}
   };`),
   ],
@@ -37,6 +40,45 @@ const { dispatchWebMethod: call } = await import("../src/entries/background/util
 const { md5Hex, aesEncryptOpenSsl } = await import(cryptoModule);
 hooks.deregister();
 
+test("configured site fields are write-only, preserve blank edits, and reject invalid updates atomically", async (t) => {
+  globalThis.storage = {};
+  t.after(() => {
+    delete globalThis.storage;
+  });
+  const save = (inputSetting, allowSearch = true) =>
+    call("webSaveSite", {
+      siteId: "keyed",
+      offline: false,
+      allowSearch,
+      inputSetting,
+    });
+  await assert.rejects(save({ rsskey: "synthetic-secondary" }));
+  assert.equal(storage.metadata, undefined);
+  const secret = "synthetic-api-value";
+  const result = await save({ apiKey: secret, rsskey: "synthetic-secondary" });
+  assert.deepEqual(result, { ok: true });
+  for (const invalid of [
+    { other: "x" },
+    { apiKey: 7 },
+    { apiKey: "x".repeat(4097) },
+    { apiKey: "x\r\ny" },
+    JSON.parse('{"__proto__":"invalid"}'),
+    { constructor: "invalid" },
+  ]) {
+    await assert.rejects(save(invalid));
+  }
+  await save({ apiKey: "", rsskey: "  " }, false);
+  await save(undefined);
+  assert.deepEqual(storage.metadata.sites.keyed.inputSetting, { apiKey: secret, rsskey: "synthetic-secondary" });
+  const sites = await call("webSites");
+  assert.deepEqual(sites[0].configuredFields, ["rsskey", "apiKey"]);
+  const catalog = await call("webCatalog");
+  assert.equal(catalog.find((site) => site.id === "keyed").inputFields[1].required, true);
+  assert.equal(JSON.stringify([result, sites, catalog]).includes(secret), false);
+  await save({ apiKey: "rotated" });
+  assert.deepEqual(storage.metadata.sites.keyed.inputSetting, { apiKey: "rotated", rsskey: "synthetic-secondary" });
+});
+
 test("blank profile supports adding, editing and syncing without opening the extension options page", async (t) => {
   globalThis.storage = {};
   const written = [];
@@ -58,7 +100,7 @@ test("blank profile supports adding, editing and syncing without opening the ext
   const catalog = await call("webCatalog");
   assert.deepEqual(
     catalog.map((x) => x.id),
-    ["a", "b"],
+    ["a", "b", "keyed"],
   );
   const save = (siteId, offline = false) => call("webSaveSite", { siteId, allowSearch: true, offline });
   await Promise.all([save("a"), save("b")]);

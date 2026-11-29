@@ -66,8 +66,6 @@ import {
   BridgeStatus,
 } from "@/shared/types.ts";
 
-import { isDebug } from "~/helper.ts";
-
 type TMessageMap = Record<string, (data: any) => any>;
 
 interface ProtocolMap extends TMessageMap {
@@ -290,7 +288,8 @@ function createMessageWrapper<PM extends ProtocolMap>(original: {
 
 export const { sendMessage, onMessage } = createMessageWrapper(
   defineExtensionMessaging<ProtocolMap>({
-    logger: __BROWSER__ == "firefox" || isDebug ? console : undefined,
+    // Payloads can include site credentials and the full extension storage.
+    logger: { debug() {}, log() {}, warn() {}, error() {} },
   }),
 );
 

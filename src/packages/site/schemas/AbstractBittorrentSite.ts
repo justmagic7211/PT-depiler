@@ -76,7 +76,6 @@ export default class BittorrentSite {
   constructor(metadata: ISiteMetadata, userConfig: ISiteUserConfig = {}) {
     this.metadata = toMerged(metadata, userConfig.merge ?? {});
     this.userConfig = userConfig;
-    console?.log(`[Site] ${this.name} Initialized with Metadata: `, this.metadata, "UserConfig: ", this.userConfig);
   }
 
   get name(): string {
@@ -188,7 +187,6 @@ export default class BittorrentSite {
    * @param searchEntry
    */
   public async getSearchResult(keywords?: string, searchEntry: ISearchEntryRequestConfig = {}): Promise<ISearchResult> {
-    console?.log(`[Site] ${this.name} start search with keywords:`, keywords, "input searchEntry:", searchEntry);
     const result: ISearchResult = {
       data: [],
       status: EResultParseStatus.unknownError,
@@ -219,8 +217,6 @@ export default class BittorrentSite {
       result.statusMsg = "i18n.searchEntityNotEnabled";
       return result;
     }
-
-    console?.log(`[Site] ${this.name} start search with merged searchEntry:`, searchEntry);
 
     // 2.1 检查 keywords 是否为空
     if (searchEntry.skipWhiteSpacePlaceholder === true && !keywords) {
@@ -304,17 +300,12 @@ export default class BittorrentSite {
       await sleep(searchEntry.requestDelay!);
     }
 
-    console?.log(`[Site] ${this.name} start search with requestConfig:`, requestConfig);
-
     // 8. 请求页面并转化为document
     try {
       const req = await this.request(requestConfig);
       result.data = await this.transformSearchPage(req.data, { keywords, searchEntry, requestConfig });
       result.status = EResultParseStatus.success;
     } catch (e) {
-      if (import.meta.env.DEV) {
-        console.error(e);
-      }
       result.status = EResultParseStatus.parseError;
 
       if (e instanceof CFBlockedError) {
@@ -571,7 +562,7 @@ export default class BittorrentSite {
       try {
         torrents.push((await this.parseWholeTorrentFromRow({}, tr, searchConfig!)) as ITorrent);
       } catch (e) {
-        console.error(`[PTD] site '${this.name}' parseWholeTorrentFromRow Error:`, e, tr);
+        console.error(`[PTD] site '${this.name}' could not parse a torrent row`);
         throw e;
       }
     }

@@ -781,8 +781,8 @@ export default class MTeam extends PrivateSite {
         if (data?.code === "0" && typeof data.data?.seeder !== "undefined") {
           seeding = definedFilters.parseNumber(data.data.seeder);
         }
-      } catch (error) {
-        console.warn("[MTeam] Failed to fetch myPeerStatus:", error);
+      } catch {
+        console.warn("[MTeam] Failed to fetch myPeerStatus");
       }
     }
 
@@ -872,7 +872,7 @@ export default class MTeam extends PrivateSite {
       }
     } catch (error) {
       // 如果查询历史失败，不影响基础的种子列表返回
-      console.warn(`[MTeam] Failed to query torrent history:`, error);
+      console.warn("[MTeam] Failed to query torrent history");
     }
 
     return torrents;

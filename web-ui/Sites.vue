@@ -8,26 +8,45 @@ const selected = ref<string | null>(null);
 const enabled = ref(true);
 const offline = ref(false);
 const cookies = ref("");
+const inputs = ref(new Map<string, string>());
 const pending = ref<"" | "save" | "import">("");
 const error = ref("");
 const success = ref("");
 const configured = computed(() => props.sites.find((site) => site.id === selected.value));
 const entry = computed(() => props.catalog.find((site) => site.id === selected.value));
+const fields = computed(() => entry.value?.inputFields ?? []);
+const stored = computed(() => new Set(configured.value?.configuredFields ?? []));
 
 watch(selected, () => {
   enabled.value = configured.value?.allowSearch ?? true;
   offline.value = configured.value?.offline ?? false;
   cookies.value = "";
+  inputs.value.clear();
   error.value = "";
   success.value = "";
 });
 
 async function save() {
   if (!selected.value || pending.value) return;
+  const missing = fields.value.filter(
+    (field) => field.required && !stored.value.has(field.name) && !inputs.value.get(field.name)?.trim(),
+  );
+  if (enabled.value && !offline.value && missing.length) {
+    success.value = "";
+    error.value = "请填写必填项：" + missing.map((field) => field.label || field.name).join("、");
+    return;
+  }
   pending.value = "save";
   error.value = success.value = "";
   try {
-    await api("sites", { siteId: selected.value, allowSearch: enabled.value, offline: offline.value });
+    const inputSetting = Object.fromEntries([...inputs.value].filter(([, value]) => value.trim()));
+    await api("sites", {
+      siteId: selected.value,
+      allowSearch: enabled.value,
+      offline: offline.value,
+      ...(Object.keys(inputSetting).length ? { inputSetting } : {}),
+    });
+    inputs.value.clear();
     success.value = "站点设置已保存。";
     emit("updated");
   } catch (e) {
@@ -94,6 +113,27 @@ async function importCookies() {
           hide-details
         />
         <p v-if="entry?.hosts.length" class="hostnames">{{ entry.hosts.join(" · ") }}</p>
+        <div v-if="fields.length">
+          <p>已设置的字段留空即可保留原值。</p>
+          <v-text-field
+            v-for="field in fields"
+            :key="selected + ':' + field.name"
+            :model-value="inputs.get(field.name) ?? ''"
+            @update:model-value="(value) => inputs.set(field.name, value ?? '')"
+            :name="field.name"
+            :label="(field.label || field.name) + (field.required ? '（必填）' : '（选填）')"
+            :hint="field.hint"
+            persistent-hint
+            :placeholder="stored.has(field.name) ? '已设置' : undefined"
+            persistent-placeholder
+            type="password"
+            autocomplete="new-password"
+            spellcheck="false"
+            variant="outlined"
+            density="comfortable"
+            :disabled="!!pending"
+          />
+        </div>
         <v-checkbox
           v-model="enabled"
           label="启用聚合搜索"

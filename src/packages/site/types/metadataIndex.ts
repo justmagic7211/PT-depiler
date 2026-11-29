@@ -1,7 +1,7 @@
 // noinspection ES6PreferShortImport
 
 import type { TSiteID, TSiteUrl } from "./base";
-import type { SiteSchema } from "./site";
+import type { ISiteUserInputMeta, SiteSchema } from "./site";
 
 /**
  * 站点定义里「固定属性」的轻量索引条目。
@@ -31,6 +31,7 @@ export interface ISiteMetadataIndexEntry {
   description?: string | string[];
   /** 该站点有 `userInputSettingMeta`，即需要用户手动录入额外信息 */
   hasUserInputSettingMeta?: true;
+  inputFields?: ISiteUserInputMeta[];
   /** 口径同 `checkSiteMetadataAllow(metadata, "search")`：`search` 存在且非空 */
   hasSearch?: true;
   /** 口径同 `checkSiteMetadataAllow(metadata, "userInfo")`：`userInfo` 存在且非空 */

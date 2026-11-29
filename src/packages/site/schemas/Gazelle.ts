@@ -647,7 +647,7 @@ export default class Gazelle extends GazelleBase {
         )) as ITorrent;
         torrents.push(torrent);
       } catch (e) {
-        console.debug(`[PTD] site '${this.name}' parseWholeTorrentFromRow Error:`, e, groupTorrentEl);
+        console.debug(`[PTD] site '${this.name}' could not parse a group row`);
       }
     }
 
@@ -675,7 +675,7 @@ export default class Gazelle extends GazelleBase {
       const torrent = (await this.parseWholeTorrentFromRow({ link }, torrentEl, searchConfig)) as ITorrent;
       return torrent;
     } catch (e) {
-      console.debug(`[PTD] site '${this.name}' parseWholeTorrentFromRow Error:`, e, torrentEl);
+      console.debug(`[PTD] site '${this.name}' could not parse a torrent row`);
     }
     return null;
   }

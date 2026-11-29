@@ -3,6 +3,8 @@ import Unit3D, { SchemaMetadata as unit } from "../src/packages/site/schemas/Uni
 import Gazelle, { SchemaMetadata as gazelle } from "../src/packages/site/schemas/Gazelle.ts";
 import { axios } from "../src/packages/site/utils/adapter.ts";
 import { EResultParseStatus } from "../src/packages/site/types/base.ts";
+import MTeam, { siteMetadata as mteam } from "../src/packages/site/definitions/mteam.ts";
+import { pickSiteMetadataIndexEntry } from "../src/packages/site/utils/metadataIndex.ts";
 
 const fixtures = [
   [
@@ -72,7 +74,50 @@ async function run() {
     }
     verified.push(name);
   }
-  return verified.join(", ");
+  const fields = pickSiteMetadataIndexEntry(mteam).inputFields;
+  if (fields?.length !== 1 || fields[0].name !== "token" || !fields[0].required)
+    throw new Error("M-Team token metadata");
+  const key = "synthetic-test-credential";
+  // Fail the fixture if any request or user configuration gets printed with the API key.
+  let exposed = false;
+  for (const method of ["log", "debug", "error", "warn", "info"]) {
+    console[method] = (...args) => {
+      for (const arg of args) {
+        try {
+          if (JSON.stringify(arg)?.includes(key)) exposed = true;
+        } catch {
+          /* cyclic browser objects */
+        }
+      }
+    };
+  }
+  // Normal web pages do not expose the extension enum used for the Origin header.
+  globalThis.chrome ??= {};
+  globalThis.chrome.declarativeNetRequest ??= { HeaderOperation: { SET: "set", REMOVE: "remove" } };
+  const mt = new MTeam(mteam, { url: "https://www.fixture.invalid/", inputSetting: { token: key } });
+  let seen = false;
+  axios.defaults.adapter = async (config) => {
+    if (
+      config.headers.get("x-api-key") !== key ||
+      config.baseURL !== "https://api.fixture.invalid/" ||
+      config.method !== "post" ||
+      config.url !== "/api/torrent/search"
+    )
+      throw new Error("M-Team search request mismatch");
+    seen = true;
+    return {
+      config,
+      status: 200,
+      statusText: "OK",
+      headers: {},
+      request: {},
+      data: { code: "0", message: "SUCCESS", data: { data: [] } },
+    };
+  };
+  const mtResult = await mt.getSearchResult("Fixture");
+  if (exposed || JSON.stringify(mtResult).includes(key)) throw new Error("M-Team exposed credentials");
+  if (!seen) throw new Error("M-Team search transport did not receive the configured token");
+  return verified.concat("M-Team").join(", ");
 }
 
 const result = document.getElementById("result");

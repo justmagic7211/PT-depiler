@@ -43,7 +43,7 @@ const VIRTUAL_MODULE_ID = "virtual:site-metadata-index";
 const RESOLVED_VIRTUAL_MODULE_ID = "\0" + VIRTUAL_MODULE_ID;
 
 /** 索引格式版本：改了字段集或抽取口径就 +1，用来让磁盘缓存失效 */
-const INDEX_FORMAT_VERSION = 1;
+const INDEX_FORMAT_VERSION = 2;
 
 const SITE_PACKAGE_DIR = path.join("src", "packages", "site");
 const CACHE_FILE = path.join("node_modules", ".cache", "pt-depiler", "site-metadata-index.json");

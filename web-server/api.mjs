@@ -9,6 +9,7 @@ export class HttpError extends Error {
 
 const invalid = () => new HttpError(400, "请求参数无效。");
 const isId = (id) => typeof id === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(id);
+const isFieldName = (key) => isId(key) && key !== "prototype" && !Object.hasOwn(Object.prototype, key);
 
 function requiredText(value, max) {
   if (typeof value !== "string" || !value.trim() || value.length > max || /[\x00-\x1f\x7f]/.test(value)) {
@@ -19,17 +20,36 @@ function requiredText(value, max) {
 
 function catalogRows(raw) {
   if (!Array.isArray(raw)) throw new BridgeError("站点目录响应无效。");
-  return raw.filter((site) => site && isId(site.id)).map(({ id, name, hosts }) => ({
+  return raw.filter((site) => site && isId(site.id)).map(({ id, name, hosts, inputFields }) => ({
     id, name: typeof name === "string" ? name : id,
     hosts: Array.isArray(hosts) ? hosts.filter((h) => typeof h === "string" && /^[a-z0-9.-]+$/i.test(h)) : [],
+    inputFields: Array.isArray(inputFields) ? inputFields.filter((field) => isFieldName(field?.name)).map((field) => ({
+      name: field.name, label: typeof field.label === "string" ? field.label : field.name,
+      hint: typeof field.hint === "string" ? field.hint : "", required: field.required === true,
+    })) : [],
   }));
 }
 
-function siteRows(raw) {
+function siteRows(raw, catalog = []) {
   if (!Array.isArray(raw)) throw new BridgeError("站点列表响应无效。");
-  return raw.filter((site) => site && isId(site.id)).map(({ id, name, offline, allowSearch }) => ({
+  const declared = new Map(catalog.map(({ id, inputFields }) => [id, new Set(inputFields.map((field) => field.name))]));
+  return raw.filter((site) => site && isId(site.id)).map(({ id, name, offline, allowSearch, configuredFields }) => ({
     id, name: typeof name === "string" ? name : id, offline: offline === true, allowSearch: allowSearch === true,
+    configuredFields: Array.isArray(configuredFields)
+      ? [...new Set(configuredFields.filter((key) => declared.get(id)?.has(key)))] : [],
   }));
+}
+
+function credentialEdits(input, site) {
+  if (!site || !input || typeof input !== "object" || Array.isArray(input)) throw invalid();
+  const declared = new Set(site.inputFields.map((field) => field.name));
+  const edits = Object.create(null);
+  for (const [name, value] of Object.entries(input)) {
+    if (!declared.has(name) || typeof value !== "string" || !value.trim() ||
+        Buffer.byteLength(value, "utf8") > 4096 || /[\u0000-\u001f\u007f-\u009f]/u.test(value)) throw invalid();
+    edits[name] = value;
+  }
+  return edits;
 }
 
 // Keep only known detail URL shapes with numeric IDs. Other URLs may contain passkeys in the
@@ -110,11 +130,23 @@ export async function dispatch(method, pathname, body, connect) {
   }
   switch (route) {
     case "GET /api/catalog": return catalogRows(await (await connect())("webCatalog"));
-    case "GET /api/sites": return siteRows(await (await connect())("webSites"));
+    case "GET /api/sites": {
+      const call = await connect();
+      const sites = await call("webSites");
+      // Only known field names may reach HTTP, even when a host returns unexpected data.
+      const hasConfigured = Array.isArray(sites) && sites.some((site) => site?.configuredFields?.length);
+      return siteRows(sites, hasConfigured ? catalogRows(await call("webCatalog")) : []);
+    }
     case "POST /api/sites": {
       const { siteId, allowSearch, offline } = body;
       if (!isId(siteId) || typeof allowSearch !== "boolean" || typeof offline !== "boolean") throw invalid();
-      await (await connect())("webSaveSite", { siteId, allowSearch, offline });
+      const call = await connect();
+      const patch = { siteId, allowSearch, offline };
+      if (Object.hasOwn(body, "inputSetting")) {
+        const catalog = catalogRows(await call("webCatalog"));
+        patch.inputSetting = credentialEdits(body.inputSetting, catalog.find((site) => site.id === siteId));
+      }
+      await call("webSaveSite", patch);
       return { ok: true };
     }
     case "POST /api/cookies": {

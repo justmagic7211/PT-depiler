@@ -502,7 +502,6 @@ export default class Anthelion extends Gazelle {
       }
       flushUserInfo.status = EResultParseStatus.success;
     } catch (error) {
-      if (import.meta.env.DEV) console.error(error);
       flushUserInfo.status = EResultParseStatus.parseError;
 
       if (error instanceof CFBlockedError) {

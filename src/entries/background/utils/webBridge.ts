@@ -25,7 +25,7 @@ async function metadata() {
 async function catalog() {
   return Object.entries(siteMetadataIndex).flatMap(([id, site]) => {
     const hosts = Array.from(new Set(declaredUrls(id).map((url) => url.hostname)));
-    return hosts.length ? [{ id, name: site.name, hosts }] : [];
+    return hosts.length ? [{ id, name: site.name, hosts, inputFields: site.inputFields ?? [] }] : [];
   });
 }
 
@@ -39,6 +39,9 @@ async function listSites() {
         name: site.merge?.name || siteMetadataIndex[id].name,
         offline: !!site.isOffline,
         allowSearch: site.allowSearch ?? !!siteMetadataIndex[id].hasSearch,
+        configuredFields: (siteMetadataIndex[id].inputFields ?? [])
+          .map((field) => field.name)
+          .filter((name) => typeof site.inputSetting?.[name] === "string" && !!site.inputSetting[name].trim()),
       },
     ];
   });
@@ -51,8 +54,43 @@ async function saveSite(input: Record<string, unknown>) {
   const defaults = await sendMessage("getSiteUserConfig", { siteId: id });
   const state = await metadata();
   const site = { ...defaults, ...state.sites[id], allowSearch: input.allowSearch, isOffline: input.offline };
-  state.sites[id] = site;
   const def = siteMetadataIndex[id];
+  const fields = def.inputFields ?? [];
+  const settings = { ...site.inputSetting };
+  if (input.inputSetting !== undefined) {
+    const updates = input.inputSetting;
+    if (
+      !updates ||
+      typeof updates !== "object" ||
+      Array.isArray(updates) ||
+      ![Object.prototype, null].includes(Object.getPrototypeOf(updates))
+    )
+      throw new Error("站点输入字段格式无效");
+    for (const [name, value] of Object.entries(updates)) {
+      if (
+        Object.hasOwn(Object.prototype, name) ||
+        name === "prototype" ||
+        !fields.some((field) => field.name === name) ||
+        typeof value !== "string" ||
+        new TextEncoder().encode(value).length > 4096 ||
+        /[\u0000-\u001f\u007f-\u009f]/.test(value)
+      )
+        throw new Error("站点输入字段无效");
+      if (value.trim()) settings[name] = value;
+    }
+  }
+  if (
+    input.allowSearch &&
+    !input.offline &&
+    fields.some(
+      ({ required, name }) =>
+        required && !(Object.hasOwn(settings, name) && typeof settings[name] === "string" && settings[name].trim()),
+    )
+  ) {
+    throw new Error("启用搜索前请填写所有必填站点字段");
+  }
+  site.inputSetting = settings;
+  state.sites[id] = site;
   state.siteNameMap[id] = site.merge?.name || def.name;
   for (const url of [...def.urls, ...(def.legacyUrls ?? []), ...(def.trackerUrls ?? [])]) {
     try {

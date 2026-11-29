@@ -17,7 +17,7 @@ onMessage("getSiteSearchResult", async ({ data: { siteId, keyword = "", searchEn
 
   logger({
     msg: `getSiteSearchResult For site: ${siteId} with keyword: ${keyword}`,
-    data: { siteId, keyword, searchEntry },
+    data: { siteId },
   });
   const site = await getSiteInstance<"public">(siteId);
 

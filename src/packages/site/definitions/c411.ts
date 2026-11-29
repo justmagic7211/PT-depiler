@@ -351,8 +351,6 @@ export default class C411 extends PrivateSite {
 
       flushUserInfo.status = EResultParseStatus.success;
     } catch (error) {
-      if (import.meta.env.DEV) console.error(error);
-
       flushUserInfo.status = EResultParseStatus.parseError;
 
       const status = (error as AxiosError)?.response?.status;

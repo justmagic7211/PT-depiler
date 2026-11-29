@@ -5,11 +5,13 @@ export interface Site {
   name: string;
   offline: boolean;
   allowSearch: boolean;
+  configuredFields: string[];
 }
 export interface CatalogEntry {
   id: string;
   name: string;
   hosts: string[];
+  inputFields: { name: string; label: string; hint: string; required: boolean }[];
 }
 export interface Session {
   authenticated: boolean;

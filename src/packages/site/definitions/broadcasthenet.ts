@@ -427,7 +427,7 @@ export default class BroadcastTheNet extends Gazelle {
 
       return { document, pageUrl };
     } catch (error) {
-      console.log(`[BroadcastTheNet] IMDB search failed for IMDB ID: ${imdbId}. Error:`, error);
+      console.warn(`[BroadcastTheNet] IMDB search failed for IMDB ID: ${imdbId}`);
       return null;
     }
   }

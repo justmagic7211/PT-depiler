@@ -19,8 +19,7 @@ onMessage("updateDNRSessionRules", async ({ data: { rule, extOnly = true } }) =>
   }
 
   sendMessage("logger", {
-    msg: `Update DNR session rules ${rule.id} for url: ${rule.condition?.urlFilter}`,
-    data: rule,
+    msg: `Update DNR session rule ${rule.id}`,
   }).catch();
 
   return await chrome.declarativeNetRequest.updateSessionRules({
