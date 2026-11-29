@@ -1,16 +1,15 @@
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { registerHooks, stripTypeScriptTypes } from "node:module";
+import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { userData } from "../web-server/user-data.mjs";
+import { siteTypesUrl } from "./site-types.mjs";
 
 // Run the real offscreen refresh queue and persistence code. The only network-facing seam
 // is the site instance, which returns deterministic results without contacting any site.
 const source = (code) => "data:text/javascript," + encodeURIComponent(code);
-const base = await readFile(new URL("../src/packages/site/types/base.ts", import.meta.url), "utf8");
-const enumModule = source(stripTypeScriptTypes(base, { mode: "transform" }));
 const listeners = new Map();
 const siteIndex = {
   alpha: { type: "private", hasUserInfo: true },
@@ -60,7 +59,7 @@ const sources = {
 };
 const hooks = registerHooks({
   resolve(id, context, next) {
-    if (id === "@ptd/site" || id === "@ptd/site/types/base") return { url: enumModule, shortCircuit: true };
+    if (id === "@ptd/site" || id === "@ptd/site/types/base") return { url: siteTypesUrl, shortCircuit: true };
     if (Object.hasOwn(sources, id)) return { url: source(sources[id]), shortCircuit: true };
     return next(id, context);
   },
