@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { api, errorText, type Site } from "./api";
+import SiteIcon from "./SiteIcon.vue";
 
 const props = defineProps<{ sites: Site[] }>();
 defineEmits<{ configure: [] }>();
@@ -170,7 +171,7 @@ async function search() {
       </div>
       <ul v-if="sites.length" class="status-list">
         <li v-for="site in sites" :key="site.id">
-          <span class="status-site-name">{{ site.name }}</span>
+          <span class="status-site-name"><SiteIcon :site-id="site.id" :size="22" />{{ site.name }}</span>
           <span class="search-state" :class="{ enabled: site.allowSearch && !site.offline }">
             {{ site.offline ? "离线" : site.allowSearch ? "可搜索" : "暂停" }}
           </span>

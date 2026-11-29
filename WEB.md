@@ -2,6 +2,8 @@
 
 这个分支可以在 NAS 的 8080 端口运行 Vue/Vuetify 页面。Node 处理管理员登录，后台 Chromium 运行 PT-depiler 扩展，二者通过本机 `ptd-host` 通信。站点请求、Cookie 与配置由同一个专用浏览器配置文件管理。日常使用只需打开 Web 页面。
 
+界面参考了 [MoviePilot 的玻璃设计](https://github.com/jxxghp/MoviePilot-Frontend/blob/v3/DESIGN.md)。山湖壁纸随 Web 程序打包，站点图标来自扩展自身。手机底栏可切换搜索、站点和 CookieCloud。
+
 ## NAS 安装
 
 需要支持 Linux 容器的 Docker Engine 和 Docker Compose v2。首次构建要联网获取 Chromium、锁定的 Node/Rust 依赖和配套的 ptd-cli 提交。请先确认 8080 端口可用。

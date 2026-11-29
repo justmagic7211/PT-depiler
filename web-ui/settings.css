@@ -1,8 +1,8 @@
 .settings-page {
-  color: #182d2a;
-  --settings-line: #dce6e2;
-  --settings-ink-light: #51665f;
-  --settings-accent: #087e71;
+  color: var(--ink);
+  --settings-line: color-mix(in srgb, var(--ink) 11%, transparent);
+  --settings-recess: color-mix(in srgb, var(--ink) 4%, transparent);
+  --settings-tint: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 .settings-layout {
   display: grid;
@@ -13,9 +13,9 @@
 .settings-page .settings-panel {
   min-width: 0;
   padding: 0;
-  border: 1px solid var(--settings-line);
-  border-radius: 14px;
-  background: #fff;
+  border: 1px solid var(--glass-border);
+  border-radius: 20px;
+  background: var(--glass-panel);
 }
 .settings-panel-header {
   display: flex;
@@ -31,14 +31,14 @@
   align-items: center;
   gap: 9px;
   margin: 0;
-  color: #182d2a;
+  color: var(--ink);
   font-size: 16px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.5;
 }
 .settings-panel h2 .v-icon,
 .settings-fieldgroup legend .v-icon {
-  color: var(--settings-accent);
+  color: var(--accent);
 }
 .settings-count {
   display: inline-grid;
@@ -46,8 +46,8 @@
   min-height: 22px;
   place-items: center;
   border-radius: 6px;
-  background: #edf4f1;
-  color: var(--settings-ink-light);
+  background: var(--settings-recess);
+  color: var(--muted);
   font:
     600 12px/1.4 system-ui,
     sans-serif;
@@ -56,10 +56,10 @@
 .settings-empty {
   padding: 32px 16px 36px;
   text-align: center;
-  color: var(--settings-ink-light);
+  color: var(--muted);
 }
 .settings-empty > .v-icon {
-  color: #497b70;
+  color: var(--muted);
 }
 .settings-page .settings-empty p {
   margin: 12px 0 3px;
@@ -90,14 +90,14 @@
   cursor: pointer;
 }
 .settings-page .configured-list button:hover {
-  background: #f4f7f6;
+  background: var(--settings-recess);
 }
 .settings-page .configured-list button.selected {
-  background: #eaf5f1;
-  border-color: #c4e2d7;
+  background: var(--settings-tint);
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
 }
 .settings-page .configured-list button:focus-visible {
-  outline: 2px solid var(--settings-accent);
+  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 .settings-page .configured-list button:disabled {
@@ -110,17 +110,17 @@
   place-items: center;
   width: 32px;
   height: 32px;
-  color: var(--settings-accent);
-  background: #eff5f2;
+  color: var(--accent);
+  background: var(--settings-recess);
   border-radius: 9px;
 }
 .selected .directory-icon {
-  background: #d5eae2;
+  background: color-mix(in srgb, var(--accent) 13%, white);
 }
 .directory-name {
   min-width: 0;
   flex: 1;
-  color: #213b33;
+  color: var(--ink);
   font-size: 14px;
   overflow-wrap: anywhere;
 }
@@ -129,7 +129,7 @@
   flex: 0 0 auto;
   align-items: center;
   gap: 5px;
-  color: #665736;
+  color: var(--muted);
   font-size: 11px;
   white-space: nowrap;
 }
@@ -141,10 +141,10 @@
   height: 5px;
 }
 .site-state.searchable {
-  color: #236b52;
+  color: var(--site-success, #216444);
 }
 .site-state.offline {
-  color: #66726d;
+  color: var(--muted);
 }
 .site-editor {
   display: grid;
@@ -160,7 +160,7 @@
 .settings-page .settings-hostnames,
 .settings-page .settings-help {
   margin: 0;
-  color: var(--settings-ink-light);
+  color: var(--muted);
   font-size: 13px;
   line-height: 1.65;
   overflow-wrap: anywhere;
@@ -214,6 +214,9 @@
 .settings-page .settings-panel .v-btn {
   letter-spacing: normal;
 }
+.settings-page .settings-actions .v-btn--variant-flat:not(:disabled) {
+  color: white;
+}
 .settings-page .settings-form :is(.success-message, .error-message) {
   margin: 0;
 }
@@ -227,7 +230,7 @@
   width: 46px;
   height: 46px;
   border-radius: 12px;
-  background: #e5f3ee;
+  background: var(--settings-tint);
   margin-bottom: 16px;
 }
 .settings-page .sync-panel .settings-help {

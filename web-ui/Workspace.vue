@@ -62,7 +62,7 @@ async function refreshSites() {
           :aria-current="current === page.title ? 'page' : undefined"
           @click="current = page.title"
         >
-          <v-icon :icon="page.icon" size="21" aria-hidden="true" />{{ page.title }}
+          <v-icon :icon="page.icon" size="21" aria-hidden="true" /><span>{{ page.title }}</span>
         </button>
       </nav>
       <div class="ptd-connection">

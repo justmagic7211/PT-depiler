@@ -55,8 +55,8 @@ async function logout() {
           <span class="ptd-logo"><img src="/icons/logo/64.png" width="32" height="32" alt="" /></span>PT-Depiler
         </div>
         <p v-if="loading" role="status">正在检查登录状态…</p>
-        <form v-else @submit.prevent="login">
-          <h1>管理员登录</h1>
+        <form v-else aria-labelledby="login-title" @submit.prevent="login">
+          <h1 id="login-title">管理员登录</h1>
           <v-text-field
             v-model="password"
             type="password"

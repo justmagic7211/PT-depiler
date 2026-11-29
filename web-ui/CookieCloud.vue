@@ -87,7 +87,7 @@ async function sync() {
             <v-btn
               type="submit"
               variant="flat"
-              color="#087e71"
+              color="var(--accent)"
               prepend-icon="mdi-content-save-outline"
               :loading="pending === 'save'"
               :disabled="!!pending || !address.trim() || !uuid.trim() || !password"
@@ -106,7 +106,7 @@ async function sync() {
         <p class="settings-help">使用已保存的连接，从 CookieCloud 拉取已配置站点的 Cookie。</p>
         <v-btn
           variant="outlined"
-          color="#087e71"
+          color="var(--accent)"
           prepend-icon="mdi-sync"
           :disabled="!!pending"
           :loading="pending === 'sync'"

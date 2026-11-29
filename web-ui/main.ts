@@ -13,12 +13,12 @@ const vuetify = createVuetify({
       workbench: {
         dark: false,
         colors: {
-          primary: "#087e71",
+          primary: "#7540d7",
           "on-primary": "#ffffff",
-          background: "#f4f7f6",
+          background: "#f2f2f7",
           surface: "#ffffff",
-          "on-surface": "#182d2a",
-          "on-background": "#182d2a",
+          "on-surface": "#222536",
+          "on-background": "#222536",
         },
       },
     },

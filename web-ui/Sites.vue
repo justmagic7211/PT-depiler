@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import "./settings.css";
+import SiteIcon from "./SiteIcon.vue";
 import { api, errorText, type CatalogEntry, type Site } from "./api";
 
 const props = defineProps<{ sites: Site[]; catalog: CatalogEntry[] }>();
@@ -88,7 +89,7 @@ async function importCookies() {
     <div class="settings-layout">
       <section class="panel settings-panel site-directory" aria-labelledby="directory-title">
         <header class="settings-panel-header">
-          <h2 id="directory-title">已配置站点</h2>
+          <h2 id="directory-title"><v-icon icon="mdi-earth" size="20" aria-hidden="true" />已配置站点</h2>
           <span class="settings-count">{{ sites.length }}</span>
         </header>
         <div v-if="!sites.length" class="settings-empty">
@@ -105,7 +106,7 @@ async function importCookies() {
               :aria-pressed="selected === site.id"
               @click="selected = site.id"
             >
-              <span class="directory-icon"><v-icon icon="mdi-earth" size="18" aria-hidden="true" /></span>
+              <SiteIcon class="directory-icon" :site-id="site.id" />
               <strong class="directory-name">{{ site.name }}</strong>
               <span
                 class="site-state"
@@ -120,7 +121,9 @@ async function importCookies() {
 
       <div class="site-editor">
         <section class="panel settings-panel" aria-labelledby="site-settings-title">
-          <header class="settings-panel-header"><h2 id="site-settings-title">站点设置</h2></header>
+          <header class="settings-panel-header">
+            <h2 id="site-settings-title"><v-icon icon="mdi-tune" size="20" aria-hidden="true" />站点设置</h2>
+          </header>
           <form class="settings-form" @submit.prevent="save">
             <v-autocomplete
               v-model="selected"
@@ -147,7 +150,7 @@ async function importCookies() {
                     label="启用聚合搜索"
                     hide-details
                     density="compact"
-                    color="#087e71"
+                    color="var(--accent)"
                     :disabled="!!pending"
                   />
                   <v-checkbox
@@ -155,7 +158,7 @@ async function importCookies() {
                     label="标记为离线"
                     hide-details
                     density="compact"
-                    color="#087e71"
+                    color="var(--accent)"
                     :disabled="!!pending"
                   />
                 </div>
@@ -188,7 +191,7 @@ async function importCookies() {
               <v-btn
                 type="submit"
                 variant="flat"
-                color="#087e71"
+                color="var(--accent)"
                 :prepend-icon="configured ? 'mdi-content-save-outline' : 'mdi-plus'"
                 :disabled="!selected || !!pending"
                 :loading="pending === 'save'"
@@ -224,7 +227,7 @@ async function importCookies() {
               <v-btn
                 type="submit"
                 variant="outlined"
-                color="#087e71"
+                color="var(--accent)"
                 prepend-icon="mdi-cookie-outline"
                 :disabled="!cookies.trim() || !!pending"
                 :loading="pending === 'import'"

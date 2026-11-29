@@ -1,19 +1,37 @@
 :root {
-  --ink: #182d2a;
-  --muted: #536962;
-  --line: #dce6e2;
-  --teal: #087e71;
-  --canvas: #f4f7f6;
+  --ink: #242331;
+  --muted: #54545f;
+  --accent: #7540d7;
+  --line: rgba(66, 55, 86, 0.15);
+  --glass-border: rgba(255, 255, 255, 0.73);
+  --glass-panel: rgba(250, 249, 253, 0.96);
+  --glass-shadow: 0 10px 30px -18px #29203d55, inset 0 1px 0 #ffffffa6;
   --panel-pad: clamp(18px, 2.3vw, 30px);
   color-scheme: light;
 }
 body {
   margin: 0;
+  background-color: #d8d8e6;
+}
+#app {
+  isolation: isolate;
+  min-height: 100vh;
+}
+#app::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgb(249 248 255 / 26%), rgb(237 239 254 / 14%)),
+    url("./assets/alpine-lake.webp") center 48% / cover no-repeat,
+    #d8d8e6;
 }
 .v-application {
   color: var(--ink);
-  background: var(--canvas);
-  font-family: Roboto, "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  background: transparent;
+  font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
 h1,
@@ -25,8 +43,8 @@ h1 {
   margin: 0 0 clamp(18px, 2.5vw, 30px);
   font-size: clamp(27px, 2.5vw, 39px);
   line-height: 1.25;
-  letter-spacing: -0.035em;
-  font-weight: 740;
+  letter-spacing: -0.025em;
+  font-weight: 650;
 }
 h2 {
   margin: 0 0 18px;
@@ -37,10 +55,28 @@ h2 {
 .panel {
   padding: var(--panel-pad);
   min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 3px 12px #183d2e06;
+  border: 1px solid var(--glass-border);
+  border-radius: 20px;
+  background: var(--glass-panel);
+  box-shadow: var(--glass-shadow);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --glass-panel: rgb(251 250 255 / 74%);
+  }
+  .panel {
+    -webkit-backdrop-filter: blur(20px) saturate(118%);
+    backdrop-filter: blur(20px) saturate(118%);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-panel: #faf9fd;
+  }
+  #app .panel {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 .panel p,
 .notice {
@@ -61,10 +97,14 @@ h2 {
   border-radius: 9px;
 }
 .v-application .v-field:not(.v-field--focused):not(.v-field--error) .v-field__outline {
-  color: #627d71;
+  color: #676370;
+}
+.v-application .v-field:not(.v-field--disabled) .v-field-label--floating {
+  color: #454250;
+  opacity: 1;
 }
 :where(button, a, [tabindex]):focus-visible {
-  outline: 3px solid #1a9686;
+  outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
 .count {
@@ -72,8 +112,8 @@ h2 {
   margin-inline-start: 5px;
   border-radius: 6px;
   padding: 1px 7px;
-  background: #edf3f0;
-  color: #53665e;
+  background: #70658314;
+  color: #53505e;
   font-size: 13px;
   font-weight: 650;
   vertical-align: middle;
@@ -103,11 +143,6 @@ h2 {
   gap: 20px;
   align-items: start;
 }
-.search-card {
-  background: linear-gradient(115deg, #fff 45%, #eff9f5);
-  border-color: #cae0d7;
-  box-shadow: inset 0 3px 0 #36a38b;
-}
 .keyword-row {
   display: flex;
   align-items: stretch;
@@ -123,10 +158,10 @@ h2 {
   padding-inline: clamp(18px, 2.1vw, 28px);
 }
 .search-card .v-field {
-  background: #fff;
+  background: #ffffff72;
 }
 .search-empty-icon {
-  color: var(--teal);
+  color: var(--accent);
   margin: 0 0 14px;
 }
 .search-empty h2 {
@@ -165,9 +200,12 @@ h2 {
   gap: 10px;
   justify-content: space-between;
   padding: 8px 0;
-  border-top: 1px solid #eaf0ed;
+  border-top: 1px solid var(--line);
 }
 .status-site-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
   font-size: 14px;
   font-weight: 610;
   overflow-wrap: anywhere;
@@ -209,7 +247,7 @@ h2 {
 }
 .site-outcomes li {
   border: 1px solid var(--line);
-  background: #f5f7f6;
+  background: #f5f5f7ad;
   color: #52625d;
   border-radius: 6px;
   padding: 3px 9px;
@@ -236,10 +274,10 @@ h2 {
 .search-results :is(th, td) {
   text-align: start;
   padding: 14px 9px;
-  border-top: 1px solid #e5ece8;
+  border-top: 1px solid var(--line);
 }
 .search-results th {
-  background: #f6f9f7;
+  background: #4941520a;
   color: var(--muted);
   font-size: 12px;
   font-weight: 600;
@@ -261,12 +299,12 @@ h2 {
   overflow-wrap: anywhere;
 }
 .search-results a {
-  color: #146b62;
-  text-decoration-color: #99bfb2;
+  color: #493878;
+  text-decoration-color: #9c90b7;
   text-underline-offset: 3px;
 }
 .search-results tbody tr:hover {
-  background: #f6faf8;
+  background: #ffffff4d;
 }
 .search-results .seeders {
   color: #187153;
