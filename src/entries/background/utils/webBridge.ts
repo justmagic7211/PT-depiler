@@ -59,7 +59,7 @@ async function saveSite(input: Record<string, unknown>) {
   const { allowSearch, offline } = input;
   if (typeof allowSearch !== "boolean" || typeof offline !== "boolean") throw new Error("站点开关无效");
   // Use the same defaults as the extension's Add Site dialog.
-  const defaults = await sendMessage("getSiteUserConfig", { siteId: id });
+  const defaults = await sendMessage("getSiteUserConfig", { siteId: id, defaultsOnly: true });
   return withSiteMetadataLock(async () => {
     const state = await metadata();
     if (input.existing !== undefined && typeof input.existing !== "boolean") throw new Error("站点操作无效");

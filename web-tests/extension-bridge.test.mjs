@@ -24,7 +24,12 @@ const aliases = new Map([
     retired:{name:"Retired",urls:["https://old.example/"],isDead:true}
   };`),
   ],
-  ["@/messages.ts", source("export async function sendMessage() {return {sortIndex:100}}")],
+  [
+    "@/messages.ts",
+    source(
+      "export function onMessage(){}; export async function sendMessage(...args) {return globalThis.bridgeMessages ? globalThis.bridgeMessages(...args) : {sortIndex:100}}",
+    ),
+  ],
   [
     "@/storage.ts",
     source(`export const extStorage = {
@@ -35,13 +40,47 @@ const aliases = new Map([
 ]);
 const hooks = registerHooks({
   resolve(specifier, context, next) {
+    if (context.parentURL?.endsWith("/offscreen/utils/site.ts")) {
+      const mock = {
+        "@ptd/site":
+          "export const NO_IMAGE='',getFavicon=()=>{},getFaviconMetadata={},getSite=()=>{},checkSiteMetadataAllow=()=>true,getDefinedSiteMetadata=()=>globalThis.fakeDefinition()",
+        "./logger.ts": "export function logger(){}",
+        "../adapter/indexdb.ts": "export const ptdIndexDb = {}",
+      }[specifier];
+      if (mock) return { url: source(mock), shortCircuit: true };
+    }
     if (aliases.has(specifier)) return { url: aliases.get(specifier), shortCircuit: true };
     return next(specifier, context);
   },
 });
 const { dispatchWebMethod: call } = await import("../src/entries/background/utils/webBridge.ts");
+const { getSiteUserConfig } = await import("../src/entries/offscreen/utils/site.ts");
 const { md5Hex, aesEncryptOpenSsl } = await import(cryptoModule);
 hooks.deregister();
+
+test("adding a site cannot reuse credentials deleted while fetching its defaults", async (t) => {
+  globalThis.storage = { metadata: { sites: { keyed: { inputSetting: { apiKey: "deleted-fixture-key" } } } } };
+  globalThis.bridgeMessages = (method, data) => {
+    if (method === "getSiteUserConfig") return getSiteUserConfig(data.siteId, data.flush, data.defaultsOnly);
+    assert.equal(method, "getExtStorage");
+    return structuredClone(storage[data]);
+  };
+  globalThis.fakeDefinition = () => {
+    // The original extension removes this site's configuration during the asynchronous metadata lookup.
+    delete storage.metadata.sites.keyed;
+    return { userInputSettingMeta: [{ name: "apiKey" }] };
+  };
+  t.after(() => {
+    delete globalThis.storage;
+    delete globalThis.bridgeMessages;
+    delete globalThis.fakeDefinition;
+  });
+  await assert.rejects(
+    call("webSaveSite", { siteId: "keyed", existing: false, allowSearch: true, offline: false }),
+    /必填/,
+  );
+  assert.ok(!Object.hasOwn(storage.metadata.sites, "keyed"));
+});
 
 test("configured site fields are write-only, preserve blank edits, and reject invalid updates atomically", async (t) => {
   globalThis.storage = {};

@@ -109,7 +109,7 @@ interface ProtocolMap extends TMessageMap {
   clearLogger(): void;
 
   // 2.1 站点基础 ( utils/site )
-  getSiteUserConfig(data: { siteId: TSiteID; flush?: boolean }): ISiteUserConfig;
+  getSiteUserConfig(data: { siteId: TSiteID; flush?: boolean; defaultsOnly?: boolean }): ISiteUserConfig;
   getSiteFavicon(data: { site: TSiteID | getFaviconMetadata; flush?: boolean }): string;
   clearSiteFaviconCache(): void;
 

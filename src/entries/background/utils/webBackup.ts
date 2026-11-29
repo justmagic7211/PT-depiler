@@ -67,7 +67,7 @@ export async function restoreWebSites(input: Record<string, unknown>) {
     for (let i = 0; i < missing.length; i += 8) {
       await Promise.all(
         missing.slice(i, i + 8).map(async ({ id }) => {
-          const config = await sendMessage("getSiteUserConfig", { siteId: id });
+          const config = await sendMessage("getSiteUserConfig", { siteId: id, defaultsOnly: true });
           if (!config || typeof config !== "object" || Array.isArray(config)) throw new Error("无法读取站点默认设置");
           defaults.set(id, config);
         }),

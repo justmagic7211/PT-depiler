@@ -79,9 +79,10 @@ function profile(t) {
       this.state = structuredClone(value);
       this.writes++;
     },
-    async defaults(method, { siteId }) {
+    async defaults(method, { siteId, defaultsOnly }) {
       assert.equal(method, "getSiteUserConfig");
       assert.equal(siteId, "fresh");
+      assert.equal(defaultsOnly, true);
       return { sortIndex: 100, timeout: 30000, inputSetting: { token: "" } };
     },
   };

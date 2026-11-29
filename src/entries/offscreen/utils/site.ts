@@ -17,8 +17,10 @@ import type { IMetadataPiniaStorageSchema } from "@/shared/types.ts";
 import { logger } from "./logger.ts";
 import { ptdIndexDb } from "../adapter/indexdb.ts";
 
-export async function getSiteUserConfig(siteId: TSiteID, flush = false) {
-  const metadataStore = (await sendMessage("getExtStorage", "metadata")) as IMetadataPiniaStorageSchema;
+export async function getSiteUserConfig(siteId: TSiteID, flush = false, defaultsOnly = false) {
+  const metadataStore = defaultsOnly
+    ? undefined
+    : ((await sendMessage("getExtStorage", "metadata")) as IMetadataPiniaStorageSchema);
   const storedSiteUserConfig = metadataStore?.sites?.[siteId] ?? {};
 
   const siteMetaData = await getDefinedSiteMetadata(siteId);
@@ -51,7 +53,9 @@ export async function getSiteUserConfig(siteId: TSiteID, flush = false) {
   return storedSiteUserConfig;
 }
 
-onMessage("getSiteUserConfig", async ({ data: { siteId, flush } }) => await getSiteUserConfig(siteId, flush));
+onMessage("getSiteUserConfig", async ({ data: { siteId, flush, defaultsOnly } }) =>
+  getSiteUserConfig(siteId, flush, defaultsOnly),
+);
 
 onMessage("getSiteList", async () => {
   const metadata = (await sendMessage("getExtStorage", "metadata")) as IMetadataPiniaStorageSchema;
