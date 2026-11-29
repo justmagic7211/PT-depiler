@@ -340,4 +340,7 @@ onMessage("nativeBridgeReconnect", async () => {
 
 // ── Startup ──────────────────────────────────────────────────────────
 
-init();
+// A restored MV3 profile only wakes this worker for registered events. Reuse
+// the module's initial connection when startup itself caused the worker to load.
+const initialConnection = init();
+chrome.runtime.onStartup.addListener(() => initialConnection);

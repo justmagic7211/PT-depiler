@@ -53,3 +53,38 @@ test("cloud settings retain an HTTPS deployment prefix and reject credentials em
   }
   assert.throws(() => cloudSettings({ ...config, uuid: "../other" }));
 });
+
+test("domain cookies import to configured www hosts without broadening their host scope", () => {
+  const urls = ["www.colapt.com", "www.co.uk", "www.github.io", "other.colapt.com"].map(
+    (host) => new URL(`https://${host}/`),
+  );
+  const hosts = new Map(urls.map((site) => [site.hostname, site]));
+  const base = { domain: ".colapt.com", name: "session", value: "fixture", hostOnly: false };
+  const selected = cookiesForSites(
+    {
+      bundle: [
+        base,
+        { ...base, hostOnly: true, name: "host_only" },
+        { ...base, hostOnly: undefined, domain: "colapt.com", name: "ambiguous" },
+        { ...base, domain: ".co.uk", name: "suffix" },
+        { ...base, domain: ".github.io", name: "private_suffix" },
+        { ...base, domain: ".other.test", name: "other" },
+      ],
+    },
+    hosts,
+  );
+  assert.deepEqual(
+    selected.map(({ url, name, domain }) => [url, name, domain]),
+    [["https://www.colapt.com", "session", undefined]],
+  );
+  const exact = { ...base, domain: "www.colapt.com", value: "specific", hostOnly: true };
+  for (const order of [
+    [base, exact],
+    [exact, base],
+  ]) {
+    assert.deepEqual(
+      cookiesForSites({ bundle: order }, hosts).map((cookie) => cookie.value),
+      ["specific"],
+    );
+  }
+});

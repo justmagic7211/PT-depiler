@@ -1,3 +1,5 @@
+import { getDomain } from "tldts";
+
 /** Write-only Cookie imports. The caller selects sites; remote data cannot select a destination URL. */
 type ImportedCookie = Pick<
   chrome.cookies.SetDetails,
@@ -35,29 +37,39 @@ export function parseCookieHeader(header: unknown, site: URL): ImportedCookie[] 
 export function cookiesForSites(data: unknown, hosts: ReadonlyMap<string, URL>, now = Date.now()): ImportedCookie[] {
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("CookieCloud 缺少 cookie_data");
   const result = new Map<string, ImportedCookie>();
+  const wwwAliases = new Map<string, ImportedCookie>();
   for (const records of Object.values(data)) {
     if (!Array.isArray(records)) throw new Error("CookieCloud 的 Cookie 列表无效");
     for (const item of records) {
       if (!item || typeof item.domain !== "string") continue;
-      const site = hosts.get(item.domain.toLowerCase().replace(/^\./, ""));
-      if (!site || item.partitionKey || !validPair(item.name, item.value)) continue;
+      if (item.partitionKey || !validPair(item.name, item.value)) continue;
+      const domain = item.domain.toLowerCase().replace(/^\./, "");
+      const exact = hosts.get(domain);
+      const domainCookie = item.hostOnly === false || (item.hostOnly == null && item.domain.startsWith("."));
+      // A registrable parent-domain cookie may be projected to a configured www host.
+      // Treat private suffixes as boundaries and always write a host-only cookie.
+      const www = domainCookie ? hosts.get("www." + domain) : undefined;
+      const alias = www && getDomain(domain, { allowPrivateDomains: true }) === domain ? www : undefined;
+      if (!exact && !alias) continue;
       const path = item.path ?? "/";
       if (typeof path !== "string" || !path.startsWith("/") || /[\x00-\x1f\x7f]/.test(path)) continue;
       const expires = item.expirationDate;
       if (expires != null && (!Number.isFinite(expires) || expires <= now / 1000)) continue;
-      const cookie: ImportedCookie = {
-        url: site.origin,
+      const attributes: Omit<ImportedCookie, "url"> = {
         name: item.name,
         value: item.value,
         path,
         secure: true,
         httpOnly: item.httpOnly === true,
       };
-      if (typeof expires === "number" && !item.session) cookie.expirationDate = expires;
-      if (["lax", "strict", "no_restriction"].includes(item.sameSite)) cookie.sameSite = item.sameSite;
-      result.set(JSON.stringify([site.origin, path, item.name]), cookie);
+      if (typeof expires === "number" && !item.session) attributes.expirationDate = expires;
+      if (["lax", "strict", "no_restriction"].includes(item.sameSite)) attributes.sameSite = item.sameSite;
+      if (exact) result.set(JSON.stringify([exact.origin, path, item.name]), { ...attributes, url: exact.origin });
+      if (alias) wwwAliases.set(JSON.stringify([alias.origin, path, item.name]), { ...attributes, url: alias.origin });
     }
   }
+  // A more specific cookie supplied for the www host takes precedence over the parent.
+  for (const [key, cookie] of wwwAliases) if (!result.has(key)) result.set(key, cookie);
   return [...result.values()];
 }
 
