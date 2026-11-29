@@ -76,8 +76,8 @@ try {
   );
   if (proc.error) throw proc.error;
   assert.equal(proc.status, 0, proc.stderr.slice(-1000));
-  assert.match(proc.stdout, /<pre id="result" data-status="passed">NexusPHP, Unit3D, Gazelle, M-Team<\/pre>/);
-  console.log("NexusPHP, Unit3D, Gazelle HTML search parsing and M-Team API token transport passed in Chromium.");
+  assert.match(proc.stdout, /<pre id="result" data-status="passed">NexusPHP, Unit3D, Gazelle, M-Team, Piggo, HDArea<\/pre>/);
+  console.log("Verified HTML search parsing and M-Team, Piggo, HDArea API credentials in Chromium.");
 } finally {
   await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
 }

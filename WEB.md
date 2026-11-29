@@ -25,6 +25,12 @@ docker compose ps
 
 首期 Web 页面覆盖站点列表、站点开关、站点密钥、Cookie、CookieCloud 和搜索。下载器管理、统计、计划任务和完整备份仍由原扩展页面提供。
 
+| 站点 | Web 页面字段 | 从哪里获取搜索凭据 |
+| --- | --- | --- |
+| Piggo（猪猪） | 存取令牌 | 在站点的「个人中心 → 存取令牌」新建令牌，将令牌原文填入。 |
+| HDArea（高清视界） | API Key | 在站点的「控制面板 → 安全设定 → API Key 存取令牌管理」新建密钥，勾选 `read` 权限。 |
+| M-Team（馒头） | Token | 在站点的「控制台 → 实验室」获取存取令牌。 |
+
 ### 数据、端口与反向代理
 
 Compose 使用名为 `profile` 的卷保存 Chromium 配置。更新时在同一项目目录运行 `git pull --ff-only`、`docker compose up --build -d`。普通 `docker compose down` 保留数据卷，`down -v` 会将其删除。备份卷前先停止容器。CookieCloud 密码保存在扩展的本地存储，备份卷也包含站点凭据。
@@ -47,7 +53,7 @@ HTTP 适合可信局域网。跨网络使用时，请在反向代理启用 HTTPS
 ## 验证与来源
 
 - `pnpm exec vue-tsc --noEmit` 检查扩展类型，`pnpm test:web` 验证会话、IPC、Cookie 域限制、CookieCloud 解密、站点配置和聚合搜索。
-- 设置 `PTD_TEST_BROWSER` 指向已安装的 Chromium、Chrome 或 Edge 后，`node web-tests/parser-run.mjs` 会用离线样本验证 NexusPHP、Unit3D、Gazelle 搜索解析，以及 M-Team 搜索请求携带的 `x-api-key`。`node web-tests/browser-smoke.mjs` 在临时浏览器配置中验证构建后的 Web 页面，包括凭据填写、保存和留空编辑。
+- 设置 `PTD_TEST_BROWSER` 指向已安装的 Chromium、Chrome 或 Edge 后，`node web-tests/parser-run.mjs` 会用离线样本验证 NexusPHP、Unit3D、Gazelle 搜索解析，以及 M-Team、Piggo、HDArea 搜索请求的认证。`node web-tests/browser-smoke.mjs` 在临时浏览器配置中验证构建后的 Web 页面，包括凭据填写、保存和留空编辑。
 - 此分支的 GitHub Actions 从 Dockerfile 构建镜像，使用空配置启动 Compose，检查 8080 登录、实际扩展桥接、模拟 Cookie 和 Token 写入，以及重启与扩展缓存更新后的配置保留。
 - 基于 [PT-depiler 上游提交](https://github.com/pt-plugins/PT-depiler/commit/397e10209e3c10f526b348f88f284cc594d9f82c) 和 [ptd-cli 上游提交](https://github.com/pt-plugins/ptd-cli/commit/896d0ecd26b592f0115fa354a34b7876edfadc32)。PT-depiler 的 MIT 声明见 `LICENSE`，ptd-cli 的 Cargo 清单声明 MIT。Docker 构建使用上述 fork 的固定 Rust 提交。
 - 容器的 seccomp 配置来自 [Microsoft Playwright](https://github.com/microsoft/playwright/blob/a804c193562095b0da20e5d4679fa87e4c8e5563/utils/docker/seccomp_profile.json)，其许可证见 `deploy/LICENSE-playwright`。本分支补充了 `clone3` 返回 ENOSYS 的规则，供 libc 使用兼容调用。

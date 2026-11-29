@@ -1,0 +1,261 @@
+.v-application.ptd-app {
+  color: #182d2a;
+  background: #f4f7f6;
+}
+
+.ptd-shell {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.ptd-sidebar {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  padding: 32px 16px 20px;
+  background: #17332e;
+  color: #e7f2ef;
+}
+
+.ptd-wordmark {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+}
+
+.ptd-sidebar .ptd-wordmark {
+  margin: 0 8px 38px;
+}
+
+.ptd-logo {
+  display: inline-grid;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 11px;
+  background: #f2faf7;
+}
+
+.ptd-logo img {
+  display: block;
+  width: 29px;
+  height: 29px;
+}
+
+.ptd-nav {
+  display: grid;
+  gap: 5px;
+}
+
+.ptd-nav button,
+.ptd-logout,
+.ptd-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ptd-nav button,
+.ptd-logout {
+  gap: 12px;
+  min-height: 45px;
+  padding: 9px 15px;
+  color: #c9d9d5;
+  font-size: 15px;
+  text-align: left;
+}
+
+.ptd-sidebar button:enabled:hover {
+  background: #25463f;
+  color: #fff;
+}
+
+.ptd-nav button[aria-current="page"] {
+  background: #295549;
+  color: #fff;
+  font-weight: 650;
+  box-shadow: inset 3px 0 #76dbc0;
+}
+
+.ptd-nav button[aria-current="page"] .v-icon {
+  color: #99e8cc;
+}
+
+.ptd-sidebar button:focus-visible {
+  outline: 2px solid #9ee9d4;
+  outline-offset: -2px;
+}
+
+.ptd-sidebar button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.ptd-connection {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 45px;
+  margin-top: auto;
+  padding: 4px 6px 4px 14px;
+  border: 1px solid #3f5b54;
+  border-radius: 9px;
+  color: #d8e7e2;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.ptd-icon-btn {
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin-left: auto;
+}
+
+.ptd-light {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e5b36b;
+}
+
+.ptd-light.online {
+  background: #7bdfb8;
+}
+
+.ptd-content {
+  width: min(100%, 1320px);
+  min-width: 0;
+  margin: 0 auto;
+  padding: clamp(28px, 4vw, 60px) clamp(24px, 4vw, 64px) 56px;
+}
+
+.ptd-login {
+  display: grid;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 28px 16px;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 30%, #e5f2ed 0, transparent 60%), #f4f7f6;
+}
+
+.ptd-login__card {
+  width: min(100%, 404px);
+  padding: clamp(25px, 5vw, 40px);
+  border: 1px solid #dce6e2;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 12px 44px -22px #284a3e40;
+}
+
+.ptd-login .ptd-wordmark {
+  margin-bottom: 38px;
+  color: #234b40;
+  font-size: 20px;
+}
+
+.ptd-login .ptd-logo {
+  background: #edf5f1;
+}
+
+.ptd-login h1 {
+  margin: 0 0 24px;
+  font-size: 25px;
+  line-height: 1.35;
+}
+
+@media (max-width: 790px) {
+  .ptd-shell {
+    display: block;
+  }
+
+  .ptd-sidebar {
+    position: static;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 12px 8px;
+    height: auto;
+    overflow: visible;
+    padding: 15px clamp(12px, 3vw, 24px) 10px;
+  }
+
+  .ptd-sidebar .ptd-wordmark {
+    margin: 0;
+    gap: 8px;
+    font-size: 18px;
+  }
+
+  .ptd-sidebar .ptd-logo {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+  }
+
+  .ptd-sidebar .ptd-logo img {
+    width: 25px;
+    height: 25px;
+  }
+
+  .ptd-connection {
+    grid-area: 1 / 2;
+    gap: 6px;
+    min-height: 36px;
+    margin: 0;
+    padding: 0 1px 0 9px;
+    font-size: 12px;
+  }
+
+  .ptd-logout {
+    grid-area: 1 / 3;
+    justify-content: center;
+    width: 36px;
+    min-height: 36px;
+    padding: 0;
+  }
+
+  .ptd-logout span {
+    display: none;
+  }
+
+  .ptd-nav {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .ptd-nav button {
+    justify-content: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 6px 2px;
+    font-size: 13px;
+  }
+
+  .ptd-nav button[aria-current="page"] {
+    box-shadow: inset 0 -2px #76dbc0;
+  }
+
+  .ptd-content {
+    padding: 22px clamp(14px, 3vw, 24px) 38px;
+  }
+}

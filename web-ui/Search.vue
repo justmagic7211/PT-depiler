@@ -74,22 +74,30 @@ async function search() {
 
 <template>
   <h1>聚合搜索</h1>
-  <section v-if="!available.length" class="panel">
-    <h2>还没有可搜索的站点</h2>
-    <p>添加站点并启用搜索后，即可同时查询多个站点。</p>
-    <v-btn color="primary" @click="$emit('configure')">前往站点管理</v-btn>
-  </section>
-  <form v-else class="panel" @submit.prevent="search">
-    <v-text-field
-      v-model="keyword"
-      variant="outlined"
-      label="搜索关键词"
-      autocomplete="off"
-      required
-      hide-details
-      :disabled="busy"
-    />
-    <div class="search-actions">
+  <div class="search-grid">
+    <section v-if="!available.length" class="panel search-card search-empty">
+      <v-icon class="search-empty-icon" aria-hidden="true">mdi-magnify</v-icon>
+      <h2>还没有可搜索的站点</h2>
+      <p>在站点管理中添加站点并启用聚合搜索。</p>
+      <v-btn color="primary" @click="$emit('configure')">前往站点管理</v-btn>
+    </section>
+    <form v-else class="panel search-card" @submit.prevent="search">
+      <h2>搜索种子</h2>
+      <div class="keyword-row">
+        <v-text-field
+          v-model="keyword"
+          variant="outlined"
+          label="搜索关键词"
+          prepend-inner-icon="mdi-magnify"
+          autocomplete="off"
+          required
+          hide-details
+          :disabled="busy"
+        />
+        <v-btn type="submit" color="primary" size="large" :loading="busy" :disabled="busy || !keyword.trim()"
+          >搜索</v-btn
+        >
+      </div>
       <v-select
         v-model="chosen"
         :items="available"
@@ -105,52 +113,70 @@ async function search() {
         hide-details
         :disabled="busy"
       />
-      <v-btn type="submit" color="primary" :loading="busy" :disabled="busy || !keyword.trim()">搜索</v-btn>
-    </div>
-  </form>
-  <p v-if="error" class="error-message" role="alert">{{ error }}</p>
-  <p v-if="busy" class="notice" role="status">正在搜索「{{ query }}」…</p>
-  <section v-if="found" class="panel results" aria-live="polite">
-    <h2>
-      「{{ query }}」的搜索结果 <span class="count">{{ found.results.length }} 条</span>
-    </h2>
-    <ul class="site-outcomes">
-      <li v-for="s in found.sites" :key="s.siteId">
-        {{ siteName(s.siteId) }} · {{ labels[s.status] || s.status
-        }}<span v-if="s.status === 'success'">（{{ s.count }}）</span>
-      </li>
-    </ul>
-    <div v-if="found.results.length" class="table-scroll">
-      <table>
-        <thead>
-          <tr>
-            <th>标题</th>
-            <th>站点</th>
-            <th>大小</th>
-            <th>做种</th>
-            <th>下载中</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="(item, i) in found.results" :key="item.siteId + ':' + item.id + ':' + i">
-            <td>
-              <a
-                v-if="detail(item.detailUrl)"
-                :href="detail(item.detailUrl)"
-                target="_blank"
-                rel="noopener noreferrer"
-                >{{ item.title }}</a
-              >
-              <span v-else>{{ item.title }}</span>
-            </td>
-            <td>{{ siteName(item.siteId) }}</td>
-            <td>{{ size(item.size) }}</td>
-            <td>{{ item.seeders ?? "—" }}</td>
-            <td>{{ item.leechers ?? "—" }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <p v-else>本次搜索没有返回条目。</p>
-  </section>
+    </form>
+    <p v-if="error" class="error-message" role="alert">{{ error }}</p>
+    <p v-if="busy" class="notice" role="status">正在搜索「{{ query }}」…</p>
+    <section v-if="found" class="panel search-results" aria-live="polite">
+      <h2>
+        「{{ query }}」的搜索结果 <span class="count">{{ found.results.length }} 条</span>
+      </h2>
+      <ul class="site-outcomes">
+        <li
+          v-for="s in found.sites"
+          :key="s.siteId"
+          :class="{ ok: s.status === 'success', issue: !['success', 'noResults', 'passParse'].includes(s.status) }"
+        >
+          {{ siteName(s.siteId) }} · {{ labels[s.status] || s.status
+          }}<span v-if="s.status === 'success'">（{{ s.count }}）</span>
+        </li>
+      </ul>
+      <div v-if="found.results.length" class="search-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>标题</th>
+              <th>站点</th>
+              <th>大小</th>
+              <th>做种</th>
+              <th>下载中</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(item, i) in found.results" :key="item.siteId + ':' + item.id + ':' + i">
+              <td>
+                <a
+                  v-if="detail(item.detailUrl)"
+                  :href="detail(item.detailUrl)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >{{ item.title }}</a
+                >
+                <span v-else>{{ item.title }}</span>
+              </td>
+              <td data-label="站点">{{ siteName(item.siteId) }}</td>
+              <td data-label="大小">{{ size(item.size) }}</td>
+              <td data-label="做种" class="seeders">{{ item.seeders ?? "—" }}</td>
+              <td data-label="下载中">{{ item.leechers ?? "—" }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p v-else>本次搜索没有返回条目。</p>
+    </section>
+    <aside class="panel search-status" aria-label="站点状态">
+      <div class="search-status-heading">
+        <h2>站点状态</h2>
+        <span class="site-total">{{ available.length }} / {{ sites.length }} 可搜索</span>
+      </div>
+      <ul v-if="sites.length" class="status-list">
+        <li v-for="site in sites" :key="site.id">
+          <span class="status-site-name">{{ site.name }}</span>
+          <span class="search-state" :class="{ enabled: site.allowSearch && !site.offline }">
+            {{ site.offline ? "离线" : site.allowSearch ? "可搜索" : "暂停" }}
+          </span>
+        </li>
+      </ul>
+      <p v-else>尚未配置站点</p>
+    </aside>
+  </div>
 </template>

@@ -8,9 +8,11 @@ const password = ref("");
 const pending = ref<"" | "save" | "sync">("");
 const error = ref("");
 const success = ref("");
+const feedback = ref<"save" | "sync">("save");
 async function save() {
   if (pending.value || !address.value.trim() || !uuid.value.trim() || !password.value) return;
   pending.value = "save";
+  feedback.value = "save";
   error.value = success.value = "";
   try {
     await api("cookiecloud", { address: address.value.trim(), uuid: uuid.value.trim(), password: password.value });
@@ -25,6 +27,7 @@ async function save() {
 async function sync() {
   if (pending.value) return;
   pending.value = "sync";
+  feedback.value = "sync";
   error.value = success.value = "";
   try {
     const { count } = await api<{ count: number }>("cookiecloud/sync", {});
@@ -38,56 +41,83 @@ async function sync() {
 </script>
 
 <template>
-  <h1>CookieCloud</h1>
-  <div class="columns">
-    <section class="panel">
-      <h2>同步站点 Cookie</h2>
-      <p>使用已保存的连接，从 CookieCloud 拉取已配置站点的 Cookie。</p>
-      <v-btn color="primary" :disabled="!!pending" :loading="pending === 'sync'" @click="sync">立即同步</v-btn>
-    </section>
-    <section class="panel">
-      <h2>设置连接</h2>
-      <form @submit.prevent="save">
-        <v-text-field
-          v-model="address"
-          label="CookieCloud 服务地址"
-          type="url"
-          placeholder="https://cookies.example.com"
-          variant="outlined"
-          density="comfortable"
-          required
-          :disabled="!!pending"
-        />
-        <v-text-field
-          v-model="uuid"
-          label="UUID"
-          autocomplete="off"
-          spellcheck="false"
-          variant="outlined"
-          density="comfortable"
-          required
-          :disabled="!!pending"
-        />
-        <v-text-field
-          v-model="password"
-          label="CookieCloud 加密密码"
-          type="password"
-          autocomplete="new-password"
-          variant="outlined"
-          density="comfortable"
-          required
-          :disabled="!!pending"
-        />
+  <section class="settings-page" aria-labelledby="cloud-title">
+    <h1 id="cloud-title">CookieCloud</h1>
+    <div class="settings-layout cloud-layout">
+      <section class="panel settings-panel" aria-labelledby="cloud-connection-title">
+        <header class="settings-panel-header">
+          <h2 id="cloud-connection-title"><v-icon icon="mdi-lan-connect" size="20" aria-hidden="true" />设置连接</h2>
+        </header>
+        <form class="settings-form cloud-form" @submit.prevent="save">
+          <v-text-field
+            v-model="address"
+            label="CookieCloud 服务地址"
+            type="url"
+            placeholder="https://cookies.example.com"
+            variant="outlined"
+            density="comfortable"
+            hide-details
+            required
+            :disabled="!!pending"
+          />
+          <v-text-field
+            v-model="uuid"
+            label="UUID"
+            autocomplete="off"
+            spellcheck="false"
+            variant="outlined"
+            density="comfortable"
+            hide-details
+            required
+            :disabled="!!pending"
+          />
+          <v-text-field
+            v-model="password"
+            label="CookieCloud 加密密码"
+            type="password"
+            autocomplete="new-password"
+            variant="outlined"
+            density="comfortable"
+            required
+            hint="用于解密同步数据。保存后不显示密码。"
+            persistent-hint
+            :disabled="!!pending"
+          />
+          <div class="settings-actions">
+            <v-btn
+              type="submit"
+              variant="flat"
+              color="#087e71"
+              prepend-icon="mdi-content-save-outline"
+              :loading="pending === 'save'"
+              :disabled="!!pending || !address.trim() || !uuid.trim() || !password"
+              >保存连接</v-btn
+            >
+          </div>
+          <template v-if="feedback === 'save'">
+            <p v-if="success" role="status" class="success-message">{{ success }}</p>
+            <p v-if="error" role="alert" class="error-message">{{ error }}</p>
+          </template>
+        </form>
+      </section>
+      <section class="panel settings-panel sync-panel" aria-labelledby="cloud-sync-title">
+        <div class="sync-glyph"><v-icon icon="mdi-cloud-sync-outline" size="27" aria-hidden="true" /></div>
+        <h2 id="cloud-sync-title">同步站点 Cookie</h2>
+        <p class="settings-help">使用已保存的连接，从 CookieCloud 拉取已配置站点的 Cookie。</p>
         <v-btn
-          type="submit"
           variant="outlined"
-          :loading="pending === 'save'"
-          :disabled="!!pending || !address.trim() || !uuid.trim() || !password"
-          >保存连接</v-btn
+          color="#087e71"
+          prepend-icon="mdi-sync"
+          :disabled="!!pending"
+          :loading="pending === 'sync'"
+          @click="sync"
+          >立即同步</v-btn
         >
-      </form>
-    </section>
-  </div>
-  <p v-if="success" role="status" class="success-message">{{ success }}</p>
-  <p v-if="error" role="alert" class="error-message">{{ error }}</p>
+        <template v-if="feedback === 'sync'">
+          <p v-if="success" role="status" class="success-message">{{ success }}</p>
+          <p v-if="error" role="alert" class="error-message">{{ error }}</p>
+        </template>
+      </section>
+    </div>
+  </section>
 </template>

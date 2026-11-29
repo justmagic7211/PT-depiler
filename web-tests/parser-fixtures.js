@@ -5,6 +5,8 @@ import { axios } from "../src/packages/site/utils/adapter.ts";
 import { EResultParseStatus } from "../src/packages/site/types/base.ts";
 import MTeam, { siteMetadata as mteam } from "../src/packages/site/definitions/mteam.ts";
 import { pickSiteMetadataIndexEntry } from "../src/packages/site/utils/metadataIndex.ts";
+import { verifyPiggo } from "./piggo-fixture.js";
+import { verifyHDArea } from "./hdarea-fixture.js";
 
 const fixtures = [
   [
@@ -117,7 +119,9 @@ async function run() {
   const mtResult = await mt.getSearchResult("Fixture");
   if (exposed || JSON.stringify(mtResult).includes(key)) throw new Error("M-Team exposed credentials");
   if (!seen) throw new Error("M-Team search transport did not receive the configured token");
-  return verified.concat("M-Team").join(", ");
+  await verifyPiggo();
+  await verifyHDArea();
+  return verified.concat("M-Team", "Piggo", "HDArea").join(", ");
 }
 
 const result = document.getElementById("result");

@@ -5,8 +5,14 @@ import Search from "./Search.vue";
 import Sites from "./Sites.vue";
 import CookieCloud from "./CookieCloud.vue";
 
-const pages = ["聚合搜索", "站点管理", "CookieCloud"] as const;
-const current = ref<(typeof pages)[number]>("聚合搜索");
+defineProps<{ loggingOut: boolean; logoutError: string }>();
+defineEmits<{ logout: [] }>();
+const pages = [
+  { title: "聚合搜索", icon: "mdi-magnify" },
+  { title: "站点管理", icon: "mdi-earth" },
+  { title: "CookieCloud", icon: "mdi-cloud-sync-outline" },
+] as const;
+const current = ref<(typeof pages)[number]["title"]>("聚合搜索");
 const sites = ref<Site[]>([]);
 const catalog = ref<CatalogEntry[]>([]);
 const connected = ref(false);
@@ -43,35 +49,52 @@ async function refreshSites() {
 </script>
 
 <template>
-  <main class="workspace">
-    <div class="workspace-nav">
-      <nav aria-label="主导航">
+  <div class="ptd-shell">
+    <aside class="ptd-sidebar" aria-label="工作台导航">
+      <div class="ptd-wordmark">
+        <span class="ptd-logo"><img src="/icons/logo/64.png" width="32" height="32" alt="" /></span>PT-Depiler
+      </div>
+      <nav class="ptd-nav" aria-label="主导航">
         <button
           v-for="page in pages"
-          :key="page"
+          :key="page.title"
           type="button"
-          :class="{ active: current === page }"
-          :aria-current="current === page ? 'page' : undefined"
-          @click="current = page"
+          :aria-current="current === page.title ? 'page' : undefined"
+          @click="current = page.title"
         >
-          {{ page }}
+          <v-icon :icon="page.icon" size="21" aria-hidden="true" />{{ page.title }}
         </button>
       </nav>
-      <div class="connection">
-        <span class="light" :class="{ online: connected }"></span>
+      <div class="ptd-connection">
+        <span class="ptd-light" aria-hidden="true" :class="{ online: connected && !busy }"></span>
         <span role="status">{{ busy ? "正在连接" : connected ? "扩展已连接" : "扩展未连接" }}</span>
-        <v-btn variant="text" size="small" :disabled="busy" @click="refresh">刷新</v-btn>
+        <button title="刷新" aria-label="刷新" type="button" class="ptd-icon-btn" :disabled="busy" @click="refresh">
+          <v-icon icon="mdi-refresh" aria-hidden="true" size="19" />
+        </button>
       </div>
-    </div>
-    <section v-if="!connected && !busy" class="panel warning" role="alert">
-      <h2>无法连接浏览器扩展</h2>
-      <p>{{ error || message || "请确认后台浏览器和原生通信桥已启动，然后刷新。" }}</p>
-    </section>
-    <div v-if="busy" role="status" class="panel">正在读取站点…</div>
-    <template v-else-if="connected">
-      <Search v-if="current === '聚合搜索'" :sites="sites" @configure="current = '站点管理'" />
-      <Sites v-else-if="current === '站点管理'" :sites="sites" :catalog="catalog" @updated="refreshSites" />
-      <CookieCloud v-else />
-    </template>
-  </main>
+      <button
+        type="button"
+        class="ptd-logout"
+        title="退出登录"
+        aria-label="退出登录"
+        :disabled="loggingOut"
+        @click="$emit('logout')"
+      >
+        <v-icon icon="mdi-logout" aria-hidden="true" size="19" /><span>退出登录</span>
+      </button>
+    </aside>
+    <main class="ptd-content">
+      <p v-if="logoutError" class="error-message" role="alert">{{ logoutError }}</p>
+      <section v-if="!connected && !busy" class="panel warning" role="alert">
+        <h2>无法连接浏览器扩展</h2>
+        <p>{{ error || message || "请确认后台浏览器和原生通信桥已启动，然后刷新。" }}</p>
+      </section>
+      <div v-if="busy" role="status" class="panel">正在读取站点…</div>
+      <template v-else-if="connected">
+        <Search v-if="current === '聚合搜索'" :sites="sites" @configure="current = '站点管理'" />
+        <Sites v-else-if="current === '站点管理'" :sites="sites" :catalog="catalog" @updated="refreshSites" />
+        <CookieCloud v-else />
+      </template>
+    </main>
+  </div>
 </template>
