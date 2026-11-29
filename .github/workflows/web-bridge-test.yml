@@ -21,6 +21,36 @@ jobs:
           trap 'docker compose logs --tail=60; docker compose down --volumes' EXIT
           docker compose up --build --wait --wait-timeout 180
           node deploy/smoke.mjs
+          docker compose exec -T pt-depiler bash -eu -c '
+            marker="$HOME/.config/chromium/.ptd-extension.sha256"
+            cmp /opt/ptd/extension.sha256 "$marker"
+            touch -d @1000000000 "$marker"'
           docker compose stop
           docker compose up --wait --wait-timeout 180
           PTD_SMOKE_MODE=restore node deploy/smoke.mjs
+          docker compose exec -T pt-depiler bash -eu -c '
+            test "$(stat -c %Y "$HOME/.config/chromium/.ptd-extension.sha256")" = 1000000000'
+          for prior in mismatch missing; do
+            docker compose stop
+            docker compose run -T --rm --no-deps --entrypoint /bin/bash pt-depiler -eu -c '
+              profile="$HOME/.config/chromium"
+              if [[ "$1" = mismatch ]]; then
+                printf "%064d\n" 0 > "$profile/.ptd-extension.sha256"
+              else
+                rm "$profile/.ptd-extension.sha256"
+              fi
+              for cache in Database ScriptCache; do
+                cache_dir="$profile/Default/Service Worker/$cache"
+                mkdir -p "$cache_dir"
+                printf "%s\n" "$1" > "$cache_dir/.ptd-smoke"
+              done' _ "$prior"
+            docker compose up --wait --wait-timeout 180
+            PTD_SMOKE_MODE=restore node deploy/smoke.mjs
+            docker compose exec -T pt-depiler bash -eu -c '
+              profile="$HOME/.config/chromium"
+              cmp /opt/ptd/extension.sha256 "$profile/.ptd-extension.sha256"
+              for cache in Database ScriptCache; do
+                test "$(cat "$profile/.ptd-previous-worker-cache/$cache/.ptd-smoke")" = "$1"
+                test ! -e "$profile/Default/Service Worker/$cache/.ptd-smoke"
+              done' _ "$prior"
+          done

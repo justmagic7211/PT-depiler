@@ -23,7 +23,7 @@ docker compose ps
 3. 如果已有 CookieCloud，可在对应页面填写 **HTTPS** 服务地址、UUID 和解密密码，保存后执行同步。同步读取兼容上游 OpenSSL/AES 格式的 `cookie_data` 并导入已配置域名的有效 Cookie。该功能通过按钮按需拉取。导入后 Web 只返回条数。
 4. 在搜索页输入关键词，可选站点并查看每个站点的结果数量和状态。如果站点提示凭据过期，请在站点管理中更新对应的密钥或 Cookie。
 
-首期 Web 页面覆盖站点列表、站点开关、Cookie、CookieCloud 和搜索。下载器管理、统计、计划任务和完整备份仍由原扩展页面提供。
+首期 Web 页面覆盖站点列表、站点开关、站点密钥、Cookie、CookieCloud 和搜索。下载器管理、统计、计划任务和完整备份仍由原扩展页面提供。
 
 ### 数据、端口与反向代理
 
@@ -47,7 +47,7 @@ HTTP 适合可信局域网。跨网络使用时，请在反向代理启用 HTTPS
 ## 验证与来源
 
 - `pnpm exec vue-tsc --noEmit` 检查扩展类型，`pnpm test:web` 验证会话、IPC、Cookie 域限制、CookieCloud 解密、站点配置和聚合搜索。
-- `node web-tests/parser-run.mjs` 用离线 HTML 样本验证 NexusPHP、Unit3D 和 Gazelle 的搜索解析器。设置 `PTD_TEST_BROWSER` 指向已安装的 Chromium、Chrome 或 Edge 后，`node web-tests/browser-smoke.mjs` 会在临时浏览器配置中验证构建后的 Web 页面。
-- 此分支的 GitHub Actions 从 Dockerfile 构建镜像，使用空配置启动 Compose，检查 8080 登录、实际扩展桥接、站点添加、模拟 Cookie 写入及重启后的配置保留。
+- 设置 `PTD_TEST_BROWSER` 指向已安装的 Chromium、Chrome 或 Edge 后，`node web-tests/parser-run.mjs` 会用离线样本验证 NexusPHP、Unit3D、Gazelle 搜索解析，以及 M-Team 搜索请求携带的 `x-api-key`。`node web-tests/browser-smoke.mjs` 在临时浏览器配置中验证构建后的 Web 页面，包括凭据填写、保存和留空编辑。
+- 此分支的 GitHub Actions 从 Dockerfile 构建镜像，使用空配置启动 Compose，检查 8080 登录、实际扩展桥接、模拟 Cookie 和 Token 写入，以及重启与扩展缓存更新后的配置保留。
 - 基于 [PT-depiler 上游提交](https://github.com/pt-plugins/PT-depiler/commit/397e10209e3c10f526b348f88f284cc594d9f82c) 和 [ptd-cli 上游提交](https://github.com/pt-plugins/ptd-cli/commit/896d0ecd26b592f0115fa354a34b7876edfadc32)。PT-depiler 的 MIT 声明见 `LICENSE`，ptd-cli 的 Cargo 清单声明 MIT。Docker 构建使用上述 fork 的固定 Rust 提交。
 - 容器的 seccomp 配置来自 [Microsoft Playwright](https://github.com/microsoft/playwright/blob/a804c193562095b0da20e5d4679fa87e4c8e5563/utils/docker/seccomp_profile.json)，其许可证见 `deploy/LICENSE-playwright`。本分支补充了 `clone3` 返回 ENOSYS 的规则，供 libc 使用兼容调用。

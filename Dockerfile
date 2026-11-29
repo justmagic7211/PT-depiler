@@ -23,6 +23,9 @@ WORKDIR /opt/ptd
 COPY --from=native /src/target/release/ptd-host /usr/local/bin/ptd-host
 COPY --from=build /src/dist-bridge-host.json /etc/chromium/native-messaging-hosts/com.ptd.native.json
 COPY --from=build /src/dist-bridge ./extension
+# Hash the installed paths and their contents in a stable order, including lazy chunks
+# and assets. The manifest version alone can stay constant between local builds.
+RUN bash -euo pipefail -c 'cd /opt/ptd/extension; find -L . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum --zero -- | sha256sum | cut -d " " -f 1 > /opt/ptd/extension.sha256'
 COPY --from=build /src/dist-web ./dist-web
 COPY web-server ./web-server
 COPY LICENSE deploy/start-container.sh ./
