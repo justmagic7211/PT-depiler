@@ -1,0 +1,16 @@
+services:
+  pt-depiler:
+    build: .
+    ports:
+      - "${PTD_LISTEN_IP:-0.0.0.0}:8080:8080"
+    environment:
+      PTD_ADMIN_PASSWORD: "${PTD_ADMIN_PASSWORD:?Set PTD_ADMIN_PASSWORD in .env}"
+      PTD_PUBLIC_ORIGIN: "${PTD_PUBLIC_ORIGIN:-}"
+    volumes:
+      - profile:/home/node/.config/chromium
+    shm_size: 256mb
+    security_opt:
+      - seccomp=./deploy/chromium-seccomp.json
+    restart: unless-stopped
+volumes:
+  profile:

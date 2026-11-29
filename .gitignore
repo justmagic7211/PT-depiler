@@ -1,4 +1,6 @@
 node_modules
+.env
+dist-bridge-host.json
 .env.submit
 
 # 本地调研/设计文档（不入库）

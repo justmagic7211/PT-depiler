@@ -26,6 +26,10 @@
     }
   ],
   "scripts": {
+    "build:web": "vite build --config vite.web.config.ts",
+    "build:bridge": "pnpm build:dist && node deploy/prepare-extension.mjs",
+    "start:web": "node web-server/main.mjs",
+    "test:web": "node --test web-server/*.test.mjs web-tests/*.test.mjs",
     "dev": "vite dev",
     "format": "prettier --list-different -w ./",
     "check": "vue-tsc --noEmit && tsx vite/scripts/checkSiteDefinition.ts && tsx vite/scripts/checkMdiIcons.ts",

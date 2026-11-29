@@ -1,3 +1,4 @@
+import { createMetadataDefaults } from "@/shared/metadataDefaults.ts";
 import { nanoid } from "nanoid";
 import { defineStore } from "pinia";
 import { isEmpty, set } from "es-toolkit/compat";
@@ -38,26 +39,7 @@ type TSimplePatchFieldKey = keyof Pick<
 
 export const useMetadataStore = defineStore("metadata", {
   persistWebExt: true,
-  state: (): IMetadataPiniaStorageSchema => ({
-    sites: {},
-    solutions: {},
-    snapshots: {},
-    downloaders: {},
-    mediaServers: {},
-    backupServers: {},
-
-    defaultSolutionId: "default",
-    defaultDownloader: {},
-
-    lastSearchFilter: "",
-    lastUserInfo: {},
-    lastDownloader: {},
-    lastKeepUpload: {},
-    lastUserInfoAutoFlushAt: 0,
-
-    siteHostMap: {},
-    siteNameMap: {},
-  }),
+  state: createMetadataDefaults,
 
   getters: {
     getAddedSiteIds(state) {

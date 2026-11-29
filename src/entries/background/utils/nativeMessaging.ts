@@ -1,5 +1,6 @@
 import { onMessage, sendMessage } from "@/messages.ts";
 import { setupOffscreenDocument } from "./offscreen.ts";
+import { dispatchWebMethod, webMethodNames } from "./webBridge.ts";
 import type { BridgeState, BridgeStatus } from "@/shared/types.ts";
 
 const NATIVE_HOST_NAME = "com.ptd.native";
@@ -17,6 +18,7 @@ const FATAL_ERRORS = [
 
 /** Methods the bridge will proxy to sendMessage(). Everything else is rejected. */
 const ALLOWED_METHODS = new Set([
+  ...webMethodNames,
   // Site config
   "getSiteList",
   "getSiteUserConfig",
@@ -178,7 +180,7 @@ function connect() {
           browser: __BROWSER__,
           extensionId: chrome.runtime.id,
           version: __EXT_VERSION__,
-          capabilities: ["bridge-v1"],
+          capabilities: ["bridge-v1", "web-bridge-v1"],
         });
       } catch (e: any) {
         state = "error";
@@ -220,7 +222,7 @@ function connect() {
 
     try {
       await setupOffscreenDocument();
-      const result = await sendMessage(method as any, params);
+      const result = await (dispatchWebMethod(method, params) ?? sendMessage(method as any, params));
       if (port === currentPort) {
         currentPort.postMessage({ type: "response", id, result });
       }

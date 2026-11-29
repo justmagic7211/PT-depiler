@@ -1,0 +1,11 @@
+.git
+.github
+.husky
+docs
+dist*
+node_modules
+.env*
+*.log
+.tmp-*
+.research-*
+.pnpm-store

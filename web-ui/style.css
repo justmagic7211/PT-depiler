@@ -1,0 +1,239 @@
+:root {
+  --ink: #17283d;
+  --muted: #536579;
+  --line: #d8e1eb;
+}
+body {
+  margin: 0;
+}
+.v-application {
+  color: var(--ink);
+  background: #f3f6f9;
+  font-family: Roboto, "Microsoft YaHei", system-ui, sans-serif;
+}
+.masthead {
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+  min-height: 64px;
+  padding: 12px max(22px, calc((100% - 1120px) / 2));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.brand {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 21px;
+  font-weight: 700;
+}
+.workspace {
+  width: min(1120px, calc(100% - 40px));
+  margin: 0 auto 56px;
+}
+.workspace-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+}
+nav {
+  display: flex;
+  gap: 18px;
+}
+nav button {
+  font: inherit;
+  padding: 16px 0 13px;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+}
+nav button.active {
+  border-color: #245a9a;
+  color: #17477f;
+  font-weight: 650;
+}
+.connection {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.light {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #a76b19;
+}
+.light.online {
+  background: #17825d;
+}
+h1 {
+  font-size: clamp(24px, 3vw, 32px);
+  line-height: 1.3;
+  margin: 30px 0 18px;
+}
+h2 {
+  font-size: 19px;
+  line-height: 1.4;
+  margin: 0 0 16px;
+}
+.panel,
+.login-panel {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  padding: clamp(18px, 3vw, 30px);
+  min-width: 0;
+}
+.login-panel {
+  width: min(415px, calc(100% - 40px));
+  margin: min(14vh, 110px) auto 32px;
+}
+.login-panel h1 {
+  margin: 0 0 24px;
+  font-size: 26px;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(250px, 0.8fr) minmax(0, 1.3fr);
+  gap: 20px;
+  align-items: start;
+}
+.panel p,
+.notice {
+  color: var(--muted);
+  margin: 12px 0 18px;
+}
+.panel.warning,
+.results {
+  margin: 22px 0;
+}
+.search-actions {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.search-actions .v-select {
+  max-width: 420px;
+}
+.subform {
+  padding-top: 22px;
+  margin-top: 26px;
+  border-top: 1px solid var(--line);
+}
+.count {
+  margin-left: 6px;
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.site-outcomes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  list-style: none;
+  padding: 0;
+}
+.site-outcomes li {
+  border-radius: 4px;
+  background: #eff4fa;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+.table-scroll {
+  overflow: auto;
+  margin-top: 16px;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+}
+td,
+th {
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+th {
+  color: var(--muted);
+  font-size: 13px;
+}
+td:first-child {
+  min-width: 160px;
+  overflow-wrap: anywhere;
+}
+td:not(:first-child),
+th {
+  white-space: nowrap;
+}
+a {
+  color: #174f8e;
+}
+.configured-list {
+  list-style: none;
+  padding: 0;
+}
+.configured-list button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  gap: 10px;
+  text-align: left;
+  border-radius: 6px;
+}
+.configured-list button:hover,
+.configured-list button.selected {
+  background: #edf3fa;
+}
+.configured-list span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.hostnames {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.panel p.error-message,
+.error-message,
+.panel p.success-message,
+.success-message {
+  border-radius: 6px;
+  padding: 10px 14px;
+  margin: 16px 0;
+  overflow-wrap: anywhere;
+}
+.panel p.error-message,
+.error-message {
+  color: #8b2420;
+  background: #fff0ed;
+}
+.panel p.success-message,
+.success-message {
+  color: #145538;
+  background: #edf7ee;
+}
+@media (max-width: 700px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+  .workspace {
+    width: calc(100% - 24px);
+  }
+  .workspace-nav {
+    padding-bottom: 6px;
+  }
+  .search-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .search-actions .v-select {
+    max-width: 100%;
+  }
+}

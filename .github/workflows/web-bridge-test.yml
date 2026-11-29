@@ -1,0 +1,26 @@
+name: Test Web bridge container
+on:
+  push:
+    branches: [feature/web-bridge]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and run the private test stack
+        shell: bash
+        run: |
+          export PTD_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          export PTD_LISTEN_IP=127.0.0.1
+          trap 'docker compose logs --tail=60; docker compose down --volumes' EXIT
+          docker compose up --build --wait --wait-timeout 180
+          node deploy/smoke.mjs
+          docker compose stop
+          docker compose up --wait --wait-timeout 180
+          PTD_SMOKE_MODE=restore node deploy/smoke.mjs

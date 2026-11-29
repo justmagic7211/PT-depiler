@@ -1,0 +1,136 @@
+import { BridgeError } from "./bridge.mjs";
+
+export class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const invalid = () => new HttpError(400, "请求参数无效。");
+const isId = (id) => typeof id === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(id);
+
+function requiredText(value, max) {
+  if (typeof value !== "string" || !value.trim() || value.length > max || /[\x00-\x1f\x7f]/.test(value)) {
+    throw invalid();
+  }
+  return value;
+}
+
+function catalogRows(raw) {
+  if (!Array.isArray(raw)) throw new BridgeError("站点目录响应无效。");
+  return raw.filter((site) => site && isId(site.id)).map(({ id, name, hosts }) => ({
+    id, name: typeof name === "string" ? name : id,
+    hosts: Array.isArray(hosts) ? hosts.filter((h) => typeof h === "string" && /^[a-z0-9.-]+$/i.test(h)) : [],
+  }));
+}
+
+function siteRows(raw) {
+  if (!Array.isArray(raw)) throw new BridgeError("站点列表响应无效。");
+  return raw.filter((site) => site && isId(site.id)).map(({ id, name, offline, allowSearch }) => ({
+    id, name: typeof name === "string" ? name : id, offline: offline === true, allowSearch: allowSearch === true,
+  }));
+}
+
+// Keep only known detail URL shapes with numeric IDs. Other URLs may contain passkeys in the
+// path or query, including when a definition accidentally writes the download link to 'url'.
+function detailLink(raw, hosts) {
+  let url;
+  try { url = new URL(raw); } catch { return ""; }
+  if (!["http:", "https:"].includes(url.protocol) || !hosts.includes(url.hostname) ||
+      url.username || url.password || url.port) return "";
+  if (/^\/(details|torrents)\.php$/.test(url.pathname)) {
+    const id = url.searchParams.get("id");
+    if (/^\d{1,20}$/.test(id ?? "")) return url.origin + url.pathname + "?id=" + id;
+  }
+  if (/^\/torrents\/\d{1,20}\/?$/.test(url.pathname)) return url.origin + url.pathname;
+  return "";
+}
+
+// EResultParseStatus is a numeric enum in the extension.
+const parseStatuses = ["unknownError", "waiting", "working", "success", "parseError", "passParse",
+  "CFBlocked", "needLogin", "noResults", "noUserInput"];
+
+async function search(call, body) {
+  const keyword = requiredText(body.keyword, 256).trim();
+  if (body.siteIds !== undefined && (!Array.isArray(body.siteIds) || !body.siteIds.every(isId))) throw invalid();
+  const configured = siteRows(await call("webSites"));
+  const eligible = configured.filter((site) => !site.offline && site.allowSearch).map((site) => site.id);
+  const requested = body.siteIds === undefined ? eligible : [...new Set(body.siteIds)];
+  if (requested.some((id) => !eligible.includes(id))) throw new HttpError(400, "所选站点未启用搜索。");
+  const catalog = catalogRows(await call("webCatalog"));
+  const hostMap = new Map(catalog.map(({ id, hosts }) => [id, hosts]));
+  const results = [];
+  const sites = [];
+  // Limit concurrent searches to avoid bursts against trackers and the browser.
+  for (let start = 0; start < requested.length; start += 4) {
+    const group = await Promise.all(requested.slice(start, start + 4).map(async (siteId) => {
+      try {
+        const response = await call("getSiteSearchResult", { siteId, keyword });
+        const rawStatus = response?.status;
+        const status = Number.isInteger(rawStatus) ? parseStatuses[rawStatus]
+          : parseStatuses.includes(rawStatus) ? rawStatus : undefined;
+        const rows = Array.isArray(response?.data) ? response.data.filter((item) => typeof item?.title === "string") : [];
+        const items = rows.map((item) => ({
+          siteId, id: ["number", "string"].includes(typeof item.id) ? item.id : "",
+          title: item.title, size: Number.isFinite(item.size) ? item.size : null,
+          seeders: Number.isFinite(item.seeders) ? item.seeders : null,
+          leechers: Number.isFinite(item.leechers) ? item.leechers : null,
+          detailUrl: detailLink(item.url, hostMap.get(siteId) ?? []),
+        }));
+        return { siteId, status: status ?? "unknownError", items };
+      } catch {
+        return { siteId, status: "bridgeError", items: [] };
+      }
+    }));
+    for (const { siteId, status, items } of group) {
+      sites.push({ siteId, status, count: items.length });
+      for (const item of items) results.push(item);
+    }
+  }
+  return { sites, results };
+}
+
+function countResult(value) {
+  const count = typeof value === "number" ? value : value?.count;
+  if (!Number.isSafeInteger(count) || count < 0) throw new BridgeError("导入数量响应无效。");
+  return { count };
+}
+
+export async function dispatch(method, pathname, body, connect) {
+  const route = method + " " + pathname;
+  if (route === "GET /api/status") {
+    try {
+      const call = await connect();
+      siteRows(await call("webSites"));
+      return { connected: true, message: "扩展已连接" };
+    } catch (err) {
+      return { connected: false, message: err instanceof BridgeError ? err.message : "扩展未连接" };
+    }
+  }
+  switch (route) {
+    case "GET /api/catalog": return catalogRows(await (await connect())("webCatalog"));
+    case "GET /api/sites": return siteRows(await (await connect())("webSites"));
+    case "POST /api/sites": {
+      const { siteId, allowSearch, offline } = body;
+      if (!isId(siteId) || typeof allowSearch !== "boolean" || typeof offline !== "boolean") throw invalid();
+      await (await connect())("webSaveSite", { siteId, allowSearch, offline });
+      return { ok: true };
+    }
+    case "POST /api/cookies": {
+      const { siteId, cookies } = body;
+      if (!isId(siteId)) throw invalid();
+      requiredText(cookies, 16384);
+      return countResult(await (await connect())("webImportCookies", { siteId, cookies }));
+    }
+    case "POST /api/cookiecloud": {
+      const { address, uuid, password } = body;
+      requiredText(address, 2048); requiredText(uuid, 160); requiredText(password, 1024);
+      await (await connect())("webCloudConfig", { address, uuid, password });
+      return { ok: true };
+    }
+    case "POST /api/cookiecloud/sync": return countResult(await (await connect())("webCloudSync"));
+    case "POST /api/search": return search(await connect(), body);
+    default: throw new HttpError(404, "接口不存在。");
+  }
+}
