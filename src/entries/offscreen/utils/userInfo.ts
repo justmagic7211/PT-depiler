@@ -1,4 +1,5 @@
 import PQueue from "p-queue";
+import { withSiteMetadataLock } from "../../shared/siteMetadataLock.ts";
 import { format } from "date-fns";
 import { isEmpty, unset } from "es-toolkit/compat";
 import type { IUserInfo } from "@ptd/site";
@@ -109,10 +110,12 @@ export async function setSiteLastUserInfo(userData: IUserInfo) {
     const site = userData.site;
 
     // 存储用户信息到 metadata 中（ pinia/webExtPersistence 会自动同步该部分信息 ）
-    const metadataStore = ((await sendMessage("getExtStorage", "metadata")) ?? {}) as IMetadataPiniaStorageSchema;
-    (metadataStore as IMetadataPiniaStorageSchema).lastUserInfo ??= {};
-    (metadataStore as IMetadataPiniaStorageSchema).lastUserInfo[site] = userData;
-    await sendMessage("setExtStorage", { key: "metadata", value: metadataStore });
+    await withSiteMetadataLock(async () => {
+      const metadataStore = ((await sendMessage("getExtStorage", "metadata")) ?? {}) as IMetadataPiniaStorageSchema;
+      metadataStore.lastUserInfo ??= {};
+      metadataStore.lastUserInfo[site] = userData;
+      await sendMessage("setExtStorage", { key: "metadata", value: metadataStore });
+    });
 
     // 存储用户信息到 userInfo 中（仅当获取成功时）
     if (userData.status === EResultParseStatus.success) {

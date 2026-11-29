@@ -49,6 +49,7 @@ test("profile edits, secret rotation, capability scope and file transfer use the
   globalThis.chrome = {
     runtime: {
       async sendMessage({ type, torrent }) {
+        if (type === "web-download-history") return { receipt: crypto.randomUUID() };
         assert.equal(type, "web-torrent-file");
         calls++;
         assert.equal(torrent.link, row.link);

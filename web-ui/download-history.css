@@ -1,0 +1,39 @@
+.download-history-heading,
+.download-history-row {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  justify-content: space-between;
+}
+.download-history-row strong {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.download-history-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.7rem;
+  font-size: 0.83rem;
+  color: var(--muted);
+}
+.download-history-result {
+  color: var(--muted);
+  font-size: 0.83rem;
+  white-space: nowrap;
+}
+.download-history-result:is([data-state="completed"], [data-state="sent"]) {
+  color: #126a4c;
+}
+.download-history-result[data-state="failed"] {
+  color: #a52f41;
+}
+.download-history-result[data-state="unknown"] {
+  color: #7f5419;
+}
+@media (max-width: 590px) {
+  .download-history-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+}

@@ -12,6 +12,7 @@ import axiosRaw from "axios";
 import { get, set } from "es-toolkit/compat";
 
 import { sendMessage } from "@/messages.ts";
+import { withSiteMetadataLock } from "../../../entries/shared/siteMetadataLock.ts";
 import { setupReplaceUnsafeHeader } from "~/extends/axios/replaceUnsafeHeader.ts";
 import { setupRetryWhenCloudflareBlock } from "~/extends/axios/retryWhenCloudflareBlock.ts";
 
@@ -35,9 +36,12 @@ export async function store(
   value: any,
   field: keyof ISiteUserConfig = "runtimeSettings",
 ): Promise<void> {
-  const metadataStore = (await sendMessage("getExtStorage", "metadata")) as IMetadataPiniaStorageSchema;
-  set(metadataStore, `sites.${siteId}.${field}.${key}`, value);
-  await sendMessage("setExtStorage", { key: "metadata", value: metadataStore });
+  await withSiteMetadataLock(async () => {
+    const metadataStore = (await sendMessage("getExtStorage", "metadata")) as IMetadataPiniaStorageSchema;
+    if (!metadataStore?.sites || !Object.hasOwn(metadataStore.sites, siteId)) return;
+    set(metadataStore.sites[siteId], `${field}.${key}`, value);
+    await sendMessage("setExtStorage", { key: "metadata", value: metadataStore });
+  });
 }
 
 export async function retrieve<T extends any>(

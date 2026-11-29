@@ -1,4 +1,5 @@
 import { format } from "date-fns";
+import { withSiteMetadataLock } from "../../shared/siteMetadataLock.ts";
 import { defineJobScheduler } from "@webext-core/job-scheduler";
 import { EResultParseStatus, type TSiteID } from "@ptd/site/types/base.ts";
 
@@ -108,9 +109,11 @@ function autoFlushUserInfo(retryIndex: number = 0) {
     }).catch();
 
     // 将刷新时间存入 metadataStore
-    metadataStore = (await extStorage.getItem("metadata"))!;
-    metadataStore.lastUserInfoAutoFlushAt = new Date().getTime(); // 刷新时间应该是实际完成时间
-    await extStorage.setItem("metadata", metadataStore);
+    await withSiteMetadataLock(async () => {
+      const latest = (await extStorage.getItem("metadata"))!;
+      latest.lastUserInfoAutoFlushAt = Date.now();
+      await extStorage.setItem("metadata", latest);
+    });
 
     // 如果本次有失败的刷新操作，则设置重试
     if (failFlushSites.length > 0 && retryIndex < retryMax) {

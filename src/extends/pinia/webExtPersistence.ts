@@ -23,6 +23,29 @@ import { ref, unref } from "vue";
 // 这两个都只是类型：标成 `import type`，否则纯 ESM 工具链（Node 的类型擦除、esbuild 单文件转换）
 // 会把它当成运行时导入 → "does not provide an export named 'PiniaPluginContext'"
 import type { MutationType, PiniaPluginContext } from "pinia";
+import { withSiteMetadataLock } from "../../entries/shared/siteMetadataLock.ts";
+
+const siteMaps = ["sites", "siteHostMap", "siteNameMap"] as const;
+type SiteIds = Partial<Record<(typeof siteMaps)[number], string[]>>;
+function siteKeys(value: Record<string, any> | undefined): SiteIds {
+  return Object.fromEntries(siteMaps.map((key) => [key, Object.keys(value?.[key] ?? {})]));
+}
+function pruneRemovedSiteKeys(target: Record<string, any>, known: SiteIds, latest?: Record<string, any>) {
+  const removed = new Set((known.sites ?? []).filter((id) => !Object.hasOwn(latest?.sites ?? {}, id)));
+  for (const key of siteMaps) {
+    for (const id of known[key] ?? []) {
+      if (target[key] && !Object.hasOwn(latest?.[key] ?? {}, id)) delete target[key][id];
+    }
+  }
+  if (removed.size && target.siteHostMap) {
+    for (const [host, owner] of Object.entries(target.siteHostMap)) {
+      if (typeof owner === "string" && removed.has(owner)) {
+        if (Object.hasOwn(latest?.siteHostMap ?? {}, host)) target.siteHostMap[host] = latest!.siteHostMap[host];
+        else delete target.siteHostMap[host];
+      }
+    }
+  }
+}
 
 /** `JSON.stringify` 的安全版本：拿不到指纹（循环引用等）时返回 undefined */
 function fingerprint(value: unknown): string | undefined {
@@ -144,6 +167,7 @@ export function piniaWebExtPersistencePlugin(context: PiniaPluginContext) {
 
   /** 最近一次自己写进存储的序列化结果，用于识别 `storage.onChanged` 里自己的回声 */
   let lastWritten: string | undefined;
+  let knownSiteKeys: SiteIds = {};
 
   /** 恢复开始时的状态指纹：恢复完成时跳过「等待期间被应用改过」的字段 */
   const fingerprintsBeforeRestore = Object.fromEntries(
@@ -157,6 +181,7 @@ export function piniaWebExtPersistencePlugin(context: PiniaPluginContext) {
     writeDefaults: writeDefaultState,
     onError: onRestoreError,
   }).then((value) => {
+    if (key === "metadata") knownSiteKeys = siteKeys(value);
     const restored: Record<string, unknown> = { ...(value as Record<string, unknown>) };
     for (const stateKey of Object.keys(restored)) {
       const changedWhileRestoring =
@@ -195,6 +220,12 @@ export function piniaWebExtPersistencePlugin(context: PiniaPluginContext) {
     }
 
     if (newValue && typeof newValue === "object") {
+      if (key === "metadata") {
+        // Pinia's object patch merges dictionaries. Explicitly propagate removed rows/aliases.
+        const before = siteKeys(changes[key].oldValue as Record<string, any> | undefined);
+        store.$patch((state) => pruneRemovedSiteKeys(state, before, newValue));
+        knownSiteKeys = siteKeys(newValue);
+      }
       store.$patch(newValue as Parameters<typeof store.$patch>[0]);
     }
   }
@@ -235,9 +266,19 @@ export function piniaWebExtPersistencePlugin(context: PiniaPluginContext) {
       try {
         // 恢复完成前不要写：此时 store 还是默认状态，写进去就把存储里的数据覆盖了
         await restorePromise;
-        const serialized = JSON.stringify(state);
-        lastWritten = serialized; // 复用这次序列化结果做回声指纹，不额外开销
-        await chrome.storage[storageArea].set({ [key]: JSON.parse(serialized) });
+        const write = async () => {
+          if (key === "metadata") {
+            // The storage event can arrive after this tab's deferred save starts.
+            const latest = (await chrome.storage[storageArea].get(key))[key];
+            pruneRemovedSiteKeys(state, knownSiteKeys, latest as Record<string, any> | undefined);
+          }
+          const serialized = JSON.stringify(state);
+          lastWritten = serialized;
+          await chrome.storage[storageArea].set({ [key]: JSON.parse(serialized) });
+          if (key === "metadata") knownSiteKeys = siteKeys(state);
+        };
+        if (key === "metadata") await withSiteMetadataLock(write);
+        else await write();
       } catch (e) {
         console.error(`[PTD] 保存 store "${store.$id}" 失败：`, e);
       } finally {

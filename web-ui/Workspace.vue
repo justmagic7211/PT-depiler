@@ -7,6 +7,8 @@ import CookieCloud from "./CookieCloud.vue";
 const UserData = defineAsyncComponent(() => import("./UserData.vue"));
 const Downloaders = defineAsyncComponent(() => import("./Downloaders.vue"));
 const Backup = defineAsyncComponent(() => import("./Backup.vue"));
+const SearchHistory = defineAsyncComponent(() => import("./SearchHistory.vue"));
+const DownloadHistory = defineAsyncComponent(() => import("./DownloadHistory.vue"));
 
 defineProps<{ loggingOut: boolean; logoutError: string }>();
 defineEmits<{ logout: [] }>();
@@ -15,10 +17,17 @@ const pages = [
   { title: "我的数据", icon: "mdi-chart-box-outline" },
   { title: "站点管理", icon: "mdi-earth" },
   { title: "下载器", icon: "mdi-download-network-outline" },
+  { title: "搜索历史", icon: "mdi-history" },
+  { title: "下载历史", icon: "mdi-tray-arrow-down" },
   { title: "CookieCloud", icon: "mdi-cloud-sync-outline" },
   { title: "备份恢复", icon: "mdi-backup-restore" },
 ] as const;
 const current = ref<(typeof pages)[number]["title"]>("聚合搜索");
+const replay = ref<{ keyword: string; siteIds: string[] | null } | null>(null);
+function replaySearch(request: { keyword: string; siteIds: string[] | null }) {
+  replay.value = request;
+  current.value = "聚合搜索";
+}
 const sites = ref<Site[]>([]);
 const catalog = ref<CatalogEntry[]>([]);
 const connected = ref(false);
@@ -121,10 +130,19 @@ async function refreshSites() {
       </section>
       <div v-if="busy" role="status" class="panel">正在读取站点…</div>
       <template v-else-if="connected">
-        <Search v-if="current === '聚合搜索'" :sites="sites" @configure="current = '站点管理'" />
+        <Search
+          v-if="current === '聚合搜索'"
+          :sites="sites"
+          :replay="replay"
+          @replayed="replay = null"
+          @history="current = '搜索历史'"
+          @configure="current = '站点管理'"
+        />
         <Sites v-else-if="current === '站点管理'" :sites="sites" :catalog="catalog" @updated="refreshSites" />
         <UserData v-else-if="current === '我的数据'" :sites="sites" @configure="current = '站点管理'" />
         <Downloaders v-else-if="current === '下载器'" />
+        <SearchHistory v-else-if="current === '搜索历史'" :sites="sites" :catalog="catalog" @replay="replaySearch" />
+        <DownloadHistory v-else-if="current === '下载历史'" :sites="sites" :catalog="catalog" />
         <Backup v-else-if="current === '备份恢复'" @updated="refreshSites" />
         <CookieCloud v-else />
       </template>

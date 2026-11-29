@@ -35,6 +35,12 @@ const recorder = createServer(async (req,res) => {
 });
 const tokenField = { name: "token", label: "Token", hint: "在控制台-实验室获取存取令牌并填入此处", required: true };
 const optionalField = { name: "passkey", label: "Passkey", hint: "", required: false };
+let queries = [];
+let historyEnabled = true;
+let downloads = Array.from({ length: 4 }, (_, i) => ({
+  id: "n:" + (i + 1), title: "历史种子 " + (i + 1), siteId: "alpha", downloaderId: "fixture-client",
+  downloaderName: "临时 Transmission", status: "sent", time: 1700000000000 - i * 1000,
+}));
 let ready = false;
 async function connect() {
   if (!ready) {
@@ -43,7 +49,32 @@ async function connect() {
   }
   return async (method, params) => {
     calls.push({ method, params });
+    if (method === "webSearchHistoryRecord") {
+      const id = queries.find(entry => entry.keyword === params.keyword)?.id ?? randomUUID();
+      queries = [{ id, updatedAt: Date.now(), ...params }, ...queries.filter(entry => entry.id !== id)];
+      return { ok: true };
+    }
+    if (method === "webSearchHistoryList") return queries;
+    if (method === "webSearchHistoryRemove") {
+      queries = params.clear ? [] : queries.filter(entry => !params.ids.includes(entry.id));
+      return { ok: true };
+    }
+    if (method === "webDownloadHistory") {
+      if (params.action === "list") return { items: downloads, enabled: historyEnabled, next: null };
+      if (params.action === "setting") return { enabled: historyEnabled = params.enabled };
+      if (params.action === "remove") {
+        const before = downloads.length;
+        downloads = params.all ? [] : downloads.filter(entry => !params.ids.includes(entry.id));
+        return { count: before - downloads.length };
+      }
+    }
     if (method === "webSites") return rows;
+    if (method === "webManagedSites") return rows.map((row) => ({ ...row, available: true }));
+    if (method === "webRemoveSite") {
+      const index = rows.findIndex((row) => row.id === params.siteId);
+      if (index !== -1) rows.splice(index, 1);
+      return { removed: index !== -1 };
+    }
     if (method === "webUserData") return rows.map(row => ({ siteId:row.id,
       status:row.id === "alpha" ? "ok" : "offline", uploaded:1024, downloaded:512, ratio:2, seeding:7, updatedAt:1700000000000 }));
     if (method === "webRefreshUserData") return {siteId:params.siteId,status:"ok",uploaded:2048,downloaded:512,ratio:4,seeding:8,updatedAt:1700000010000};
@@ -140,6 +171,7 @@ async function exercisePage() {
     await text("本次搜索没有返回条目");
     if (document.body.innerText.includes("Fixture title")) throw new Error("stale result");
     await click("站点管理");
+    await click("添加站点");
     const picker = await until(() => document.querySelector(".v-autocomplete input"), "site selector");
     picker.focus();
     await field(".v-autocomplete input", "M-Team");
@@ -188,6 +220,41 @@ async function exercisePage() {
     ) {
       throw new Error("Cookie field was not cleared");
     }
+    await field(".site-list-filters input[type=search]", "M-Team");
+    await until(() => document.querySelectorAll(".managed-site-list > li").length === 1, "filtered sites");
+    await click("暂停搜索");
+    await text("M-Team 已暂停搜索");
+    await click("启用搜索");
+    await text("M-Team 已启用搜索");
+    await click("编辑 M-Team");
+    const offlineLabel = await until(
+      () => [...document.querySelectorAll(".site-toggles label")].find((label) => label.textContent.trim() === "标记为离线"),
+      "offline switch",
+    );
+    offlineLabel.click();
+    await click("保存设置");
+    await until(() => document.querySelector(".managed-site-list .site-state")?.textContent.trim() === "离线", "offline state saved");
+    const state = document.querySelector(".site-list-filters select");
+    state.value = "可搜索";
+    state.dispatchEvent(new Event("change", { bubbles: true }));
+    await text("没有符合条件的站点");
+    state.value = "离线";
+    state.dispatchEvent(new Event("change", { bubbles: true }));
+    await until(() => document.querySelector(".managed-site-list .directory-name")?.textContent === "M-Team", "offline filter");
+    state.value = "";
+    state.dispatchEvent(new Event("change", { bubbles: true }));
+    offlineLabel.click();
+    await click("保存设置");
+    await until(() => document.querySelector(".managed-site-list .site-state")?.textContent.trim() === "可搜索", "online state saved");
+    await click("移除");
+    await text("移除 M-Team？");
+    await click("取消");
+    await until(() => !document.querySelector("dialog[open]"), "remove cancelled");
+    if (!document.querySelector(".managed-site-list > li")) throw new Error("cancel removed site");
+    await click("移除");
+    await click("确认移除");
+    await text("已移除 M-Team");
+    await until(() => !document.querySelector(".managed-site-list > li"), "confirmed removal");
     await click("CookieCloud");
     await field("input[type=url]", "https://cookies.example.invalid/");
     await field('input[spellcheck="false"]', "fixture-uuid");
@@ -219,6 +286,30 @@ async function exercisePage() {
     await text("恢复预览");
     await click("确认合并恢复");
     await text("恢复完成");
+    const ariaClick = async (label) => (await until(() => [...document.querySelectorAll("[aria-label]")].find(
+      el => el.getAttribute("aria-label") === label && !el.disabled), label)).click();
+    await click("搜索历史");
+    await ariaClick("重新搜索 mixed");
+    await text("Fixture title");
+    await click("搜索历史");
+    await ariaClick("删除 empty");
+    await click("取消");
+    await ariaClick("删除 empty");
+    await click("确认删除");
+    await text("已删除选中的记录");
+    await click("清空历史");
+    await click("确认清空");
+    await text("暂无搜索记录");
+    await click("下载历史");
+    await text("历史种子 1");
+    await ariaClick("选择 历史种子 1");
+    await ariaClick("选择 历史种子 2");
+    await click("删除所选");
+    await click("确认删除");
+    await text("已删除选中的记录");
+    await click("清空历史");
+    await click("确认清空");
+    await text("暂无下载记录");
     await click("退出登录");
     await text("管理员登录");
     document.documentElement.dataset.smoke = "passed";
@@ -259,7 +350,9 @@ try {
   assert.equal(stdout.match(/<html[^>]* data-smoke="([^"]+)"/)?.[1], "passed");
   assert.equal(submissions,1);
   const saves = calls.filter((call) => call.method === "webSaveSite");
-  assert.equal(saves.length, 2);
+  assert.deepEqual(saves.map((call) => call.params.existing), [false, true, true, true, true, true]);
+  assert.deepEqual(saves.map((call) => call.params.offline), [false, false, false, false, true, false]);
+  assert.deepEqual(calls.filter((call) => call.method === "webRemoveSite"), [{ method: "webRemoveSite", params: { siteId: "mteam" } }]);
   assert.deepEqual({ ...saves[0].params.inputSetting }, { token: "fixture-site-token", passkey: "fixture-site-passkey" });
   assert.deepEqual(saves[1].params.inputSetting ?? {}, {});
   assert.deepEqual(
@@ -276,7 +369,7 @@ try {
     ],
   );
   console.log(
-    "Browser smoke passed: login, reconnect, search, site setup, CookieCloud, torrent delivery, statistics refresh, backup preview and restore, logout.",
+    "Browser smoke passed: site management, search replay, both histories, confirmed deletion, torrent delivery, account statistics, backup restore and logout.",
   );
 } finally {
   recorder.closeAllConnections();

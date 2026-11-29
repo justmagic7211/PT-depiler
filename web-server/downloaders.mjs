@@ -149,8 +149,20 @@ async function send(call, body) {
   if (existing || attempts.size >= 2048) throw new HttpError(429, "正在处理发送请求，请稍后再试。");
   const attempt = { expires: now + 10 * 60000 };
   attempts.set(key, attempt);
+  let receipt;
+  let outcome = "failed";
+  let confirmed;
   try {
     const file = await call("webPrepareTorrent", body);
+    if (file?.previous === "sent") {
+      attempt.sent = true;
+      return { ok: true, duplicate: true };
+    }
+    if (file?.previous === "unknown") {
+      attempt.uncertain = true;
+      throw uncertain();
+    }
+    if (uuid(file?.receipt)) receipt = file.receipt;
     if (Object.hasOwn(prepareErrors, file?.error)) throw new HttpError(...prepareErrors[file.error]);
     const client = file?.client;
     if (
@@ -165,13 +177,26 @@ async function send(call, body) {
     try {
       const result = await sendMetainfo(client, bytes);
       attempt.sent = true;
+      outcome = result.duplicate ? "duplicate" : "sent";
+      confirmed = result;
+      if (file.historyUnavailable) confirmed.historySaved = false;
       return result;
     } catch (error) {
       if (error instanceof HttpError && error.status !== 504) throw error;
       attempt.uncertain = true;
+      outcome = "unknown";
       throw uncertain();
     }
   } finally {
+    if (receipt) {
+      try {
+        const saved = await call("webDownloadHistory", { action: "finish", receipt, status: outcome });
+        if (!saved?.ok) throw new Error();
+      } catch {
+        // The downloader has already acted. Recording its receipt cannot change the delivery outcome.
+        if (confirmed) confirmed.historySaved = false;
+      }
+    }
     if (!attempt.sent && !attempt.uncertain) attempts.delete(key);
   }
 }

@@ -1,4 +1,5 @@
 import { intersection, isEqual, toMerged } from "es-toolkit";
+import { withSiteMetadataLock } from "../../shared/siteMetadataLock.ts";
 import { formatDate } from "date-fns";
 import { getBackupServer, IBackupData, IBackupFileInfo } from "@ptd/backupServer";
 import { backupDataToZipBlob, hasBackupRetentionToApply, pruneBackupFiles } from "@ptd/backupServer/utils.ts";
@@ -155,9 +156,13 @@ export async function exportBackupData(
 
     // 更新最后一次备份时间
     if (backupStatus) {
-      const metadataStore = (await sendMessage("getExtStorage", "metadata")) as IMetadataPiniaStorageSchema;
-      metadataStore.backupServers[backupServerId].lastBackupAt = new Date().getTime();
-      await sendMessage("setExtStorage", { key: "metadata", value: metadataStore });
+      await withSiteMetadataLock(async () => {
+        const metadataStore = (await sendMessage("getExtStorage", "metadata")) as IMetadataPiniaStorageSchema;
+        if (metadataStore?.backupServers?.[backupServerId]) {
+          metadataStore.backupServers[backupServerId].lastBackupAt = Date.now();
+          await sendMessage("setExtStorage", { key: "metadata", value: metadataStore });
+        }
+      });
 
       // 备份成功后，按照保留策略清理历史备份
       await applyBackupRetention(backupServerId, backupFilename).catch((e) => {

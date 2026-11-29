@@ -1,0 +1,27 @@
+services:
+  pt-depiler:
+    platform: linux/amd64
+    build:
+      context: .
+      target: edge
+    ports:
+      - "${PTD_LISTEN_IP:-127.0.0.1}:8080:8080"
+      - "127.0.0.1:3001:3001"
+    environment:
+      PTD_ADMIN_PASSWORD: "${PTD_ADMIN_PASSWORD:?Set PTD_ADMIN_PASSWORD in .env}"
+      PTD_PUBLIC_ORIGIN: "${PTD_PUBLIC_ORIGIN:-}"
+      CUSTOM_USER: "${PTD_DESKTOP_USER:-admin}"
+      PASSWORD: "${PTD_DESKTOP_PASSWORD:?Set PTD_DESKTOP_PASSWORD in .env}"
+      PTD_PROXY_SERVER: "${PTD_PROXY_SERVER:-}"
+      PTD_PROXY_BYPASS: "${PTD_PROXY_BYPASS:-}"
+      PUID: "${PUID:-1000}"
+      PGID: "${PGID:-1000}"
+      TZ: "${TZ:-Etc/UTC}"
+    volumes:
+      - edge-config:/config
+    shm_size: 1gb
+    security_opt:
+      - seccomp=./deploy/chromium-seccomp.json
+    restart: unless-stopped
+volumes:
+  edge-config:

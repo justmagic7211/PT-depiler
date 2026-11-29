@@ -2,7 +2,9 @@ import { siteMetadataIndex } from "@ptd/site/metadataIndex";
 import { sendMessage } from "@/messages.ts";
 import { createMetadataDefaults } from "@/shared/metadataDefaults.ts";
 import { extStorage } from "@/storage.ts";
+import { withSiteMetadataLock } from "../../shared/siteMetadataLock.ts";
 import { setupOffscreenDocument } from "./offscreen.ts";
+import { reserveDownloadHistory } from "./webDownloadHistory.ts";
 import {
   chunkBytes,
   cleanText,
@@ -60,28 +62,30 @@ async function list() {
 
 async function save(input: Input) {
   const { clearCredentials, autoStart, ...edit } = configEdit(input);
-  const state = await metadata();
-  const existing = edit.id ? state.downloaders[edit.id] : undefined;
-  if (edit.id && (!existing || !["qBittorrent", "Transmission"].includes(existing.type))) return { error: "missing" };
-  if (!existing && Object.keys(state.downloaders).length >= 100) return { error: "limit" };
-  if (
-    !clearCredentials &&
-    existing &&
-    (publicClient(existing).address !== edit.address || existing.type !== edit.type) &&
-    ((existing.username && !edit.username) || (existing.password && !edit.password))
-  )
-    return { error: "credentials" };
-  const id = existing?.id ?? crypto.randomUUID();
-  state.downloaders[id] = {
-    sortIndex: 100,
-    ...existing,
-    ...(clearCredentials ? { username: "", password: "" } : {}),
-    ...edit,
-    feature: { ...existing?.feature, DefaultAutoStart: autoStart ?? existing?.feature?.DefaultAutoStart ?? true },
-    id,
-  };
-  await extStorage.setItem("metadata", state);
-  return { id };
+  return withSiteMetadataLock(async () => {
+    const state = await metadata();
+    const existing = edit.id ? state.downloaders[edit.id] : undefined;
+    if (edit.id && (!existing || !["qBittorrent", "Transmission"].includes(existing.type))) return { error: "missing" };
+    if (!existing && Object.keys(state.downloaders).length >= 100) return { error: "limit" };
+    if (
+      !clearCredentials &&
+      existing &&
+      (publicClient(existing).address !== edit.address || existing.type !== edit.type) &&
+      ((existing.username && !edit.username) || (existing.password && !edit.password))
+    )
+      return { error: "credentials" };
+    const id = existing?.id ?? crypto.randomUUID();
+    state.downloaders[id] = {
+      sortIndex: 100,
+      ...existing,
+      ...(clearCredentials ? { username: "", password: "" } : {}),
+      ...edit,
+      feature: { ...existing?.feature, DefaultAutoStart: autoStart ?? existing?.feature?.DefaultAutoStart ?? true },
+      id,
+    };
+    await extStorage.setItem("metadata", state);
+    return { id };
+  });
 }
 
 async function prepare(input: Input) {
@@ -123,7 +127,22 @@ async function prepare(input: Input) {
   if ((lastDownload.get(id) ?? 0) > now) return { error: "interval" };
   lastDownload.set(id, now + Math.max(0, Number(interval) || 0) * 1000);
   pending++;
+  let receipt: string | undefined;
+  let historyUnavailable = false;
   try {
+    try {
+      const reserved = await reserveDownloadHistory(
+        id,
+        input.handle as string,
+        downloaderId,
+        client.name,
+        torrent.title,
+      );
+      if (reserved.previous) return { previous: reserved.previous };
+      receipt = reserved.receipt;
+    } catch {
+      historyUnavailable = true;
+    }
     await setupOffscreenDocument();
     const file = await chrome.runtime.sendMessage({ type: "web-torrent-file", torrent });
     if (
@@ -134,12 +153,12 @@ async function prepare(input: Input) {
       typeof file.encoded !== "string" ||
       file.encoded.length !== Math.ceil(file.size / 3) * 4
     )
-      return { error: "file" };
+      return { error: "file", receipt };
     const transfer = crypto.randomUUID();
     transfers.set(transfer, { encoded: file.encoded, until: Date.now() + 90000 });
-    return { transfer, size: file.size, client };
+    return { transfer, size: file.size, client, receipt, historyUnavailable };
   } catch {
-    return { error: "file" };
+    return { error: "file", receipt };
   } finally {
     pending--;
   }

@@ -28,11 +28,23 @@ const keyedSite = catalog.find(row => row.id === "mteam");
 assert.ok(keyedSite?.inputFields.some(field => field.name === "token" && field.required), "M-Team Token field is missing");
 const fixtureToken = "local-smoke-fixture-only";
 const fixturePassword = "local-client-fixture-only";
+const historyBefore = await api("/api/history/download");
+assert.deepEqual(historyBefore.items, []);
+assert.equal(historyBefore.enabled, process.env.PTD_SMOKE_MODE !== "restore");
+assert.deepEqual(await api("/api/history/search"), {items:[]});
 if (process.env.PTD_SMOKE_MODE !== "restore") {
   assert.deepEqual(await api("/api/sites"), [], "Test requires a fresh profile");
   await api("/api/sites", {siteId:site.id,allowSearch:false,offline:true});
   assert.deepEqual(await api("/api/cookies", {siteId:site.id,cookies:"ptd_ci_fixture=example"}), {count:1});
   await api("/api/sites", {siteId:keyedSite.id,allowSearch:false,offline:true,inputSetting:{token:fixtureToken}});
+  const scratchSite = catalog.find(row => row.id !== site.id && row.id !== keyedSite.id);
+  await api("/api/sites", {siteId:scratchSite.id,allowSearch:false,offline:true,existing:false});
+  assert.ok((await api("/api/sites/manage")).some(row=>row.id === scratchSite.id));
+  assert.deepEqual(await api("/api/sites/remove", {siteId:scratchSite.id}), {removed:true});
+  assert.deepEqual(await api("/api/sites/remove", {siteId:scratchSite.id}), {removed:false});
+  assert.deepEqual(await api("/api/history/search/remove", {clear:true}), {ok:true});
+  assert.deepEqual(await api("/api/history/download/remove", {all:true}), {count:0});
+  assert.deepEqual(await api("/api/history/download/setting", {enabled:false}), {enabled:false});
   for (const type of ["qBittorrent","Transmission"]) {
     const saved = await api("/api/downloaders", {type, name:type+" CI", address:"http://client.invalid", enabled:false, username:"fixture", password:fixturePassword});
     assert.ok(saved.ok && saved.id);

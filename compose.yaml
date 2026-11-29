@@ -6,6 +6,8 @@ services:
     environment:
       PTD_ADMIN_PASSWORD: "${PTD_ADMIN_PASSWORD:?Set PTD_ADMIN_PASSWORD in .env}"
       PTD_PUBLIC_ORIGIN: "${PTD_PUBLIC_ORIGIN:-}"
+      PTD_PROXY_SERVER: "${PTD_PROXY_SERVER:-}"
+      PTD_PROXY_BYPASS: "${PTD_PROXY_BYPASS:-}"
     volumes:
       - profile:/home/node/.config/chromium
     shm_size: 256mb

@@ -383,3 +383,9 @@ h2 {
     margin-inline-end: 2px;
   }
 }
+.search-page-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}

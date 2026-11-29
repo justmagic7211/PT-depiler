@@ -26,6 +26,13 @@ const watchingMap = reactive<Record<TTorrentDownloadKey, number>>({});
 function watchDownloadHistory(downloadHistoryId: TTorrentDownloadKey) {
   watchingMap[downloadHistoryId] = setTimeout(async () => {
     const history = await sendMessage("getDownloadHistoryById", downloadHistoryId);
+    if (!history) {
+      const rows = { ...downloadHistory.value };
+      delete rows[downloadHistoryId];
+      downloadHistory.value = rows;
+      delete watchingMap[downloadHistoryId];
+      return;
+    }
     downloadHistory.value[downloadHistoryId] = history;
     if (history.downloadStatus == "downloading" || history.downloadStatus == "pending") {
       watchDownloadHistory(downloadHistoryId);

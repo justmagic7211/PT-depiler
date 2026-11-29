@@ -31,12 +31,13 @@ async function send() {
   busy.value = true;
   error.value = success.value = "";
   try {
-    const result = await api<{ duplicate: boolean }>("downloaders/send", {
+    const result = await api<{ duplicate: boolean; historySaved?: boolean }>("downloaders/send", {
       siteId: props.siteId,
       handle: props.handle,
       downloaderId: target.value,
     });
     success.value = result.duplicate ? "该种子已在下载器中。" : "种子已发送到下载器。";
+    if (result.historySaved === false) success.value += "下载历史暂未更新。";
   } catch (e) {
     error.value = errorText(e);
   } finally {

@@ -566,11 +566,12 @@ export async function setDownloadHistory(data: ITorrentDownloadMetadata) {
 }
 
 export async function patchDownloadHistory(downloadId: TTorrentDownloadKey, data: Partial<ITorrentDownloadMetadata>) {
-  const allowedSave = await isAllowedSaveDownloadHistory();
-  const downloadHistory = await getDownloadHistoryById(downloadId);
-  if (allowedSave && downloadHistory) {
-    await setDownloadHistory({ ...downloadHistory, ...data });
-  }
+  if (!(await isAllowedSaveDownloadHistory())) return;
+  // A late status update must not recreate history deleted from either interface.
+  const tx = (await ptdIndexDb).transaction("download_history", "readwrite");
+  const previous = await tx.store.get(downloadId);
+  if (previous) await tx.store.put({ ...previous, ...data, id: downloadId });
+  await tx.done;
 }
 
 async function setDownloadStatus(

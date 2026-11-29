@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { api, errorText, type Site } from "./api";
 import SiteIcon from "./SiteIcon.vue";
 import SendTorrent from "./SendTorrent.vue";
 
-const props = defineProps<{ sites: Site[] }>();
-defineEmits<{ configure: [] }>();
+const props = defineProps<{ sites: Site[]; replay?: { keyword: string; siteIds: string[] | null } | null }>();
+const emit = defineEmits<{ configure: []; history: []; replayed: [] }>();
 const available = computed(() => props.sites.filter((site) => site.allowSearch && !site.offline));
 const keyword = ref("");
 const chosen = ref<string[]>([]);
@@ -73,10 +73,26 @@ async function search() {
     busy.value = false;
   }
 }
+onMounted(() => {
+  const prior = props.replay;
+  if (!prior) return;
+  emit("replayed");
+  keyword.value = prior.keyword;
+  const eligible = new Set(available.value.map((site) => site.id));
+  chosen.value = prior.siteIds?.filter((id) => eligible.has(id)) ?? [];
+  if (prior.siteIds !== null && !chosen.value.length) {
+    error.value = "原来选择的站点均不可搜索，请重新选择站点。";
+    return;
+  }
+  void search();
+});
 </script>
 
 <template>
-  <h1>聚合搜索</h1>
+  <header class="search-page-title">
+    <h1>聚合搜索</h1>
+    <v-btn variant="text" size="small" prepend-icon="mdi-history" @click="$emit('history')">搜索历史</v-btn>
+  </header>
   <div class="search-grid">
     <section v-if="!available.length" class="panel search-card search-empty">
       <v-icon class="search-empty-icon" aria-hidden="true">mdi-magnify</v-icon>

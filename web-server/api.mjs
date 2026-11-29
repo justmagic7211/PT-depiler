@@ -2,6 +2,9 @@ import { BridgeError } from "./bridge.mjs";
 import { userData } from "./user-data.mjs";
 import { dispatchBackup } from "./backup.mjs";
 import { dispatchDownloader } from "./downloaders.mjs";
+import { dispatchDownloadHistory } from "./download-history.mjs";
+import { dispatchSearchHistory, recordSearchHistory } from "./search-history.mjs";
+import { dispatchSiteManagement } from "./site-management.mjs";
 import { HttpError } from "./http-error.mjs";
 export { HttpError };
 
@@ -76,6 +79,7 @@ async function search(call, body) {
   const eligible = configured.filter((site) => !site.offline && site.allowSearch).map((site) => site.id);
   const requested = body.siteIds === undefined ? eligible : [...new Set(body.siteIds)];
   if (requested.some((id) => !eligible.includes(id))) throw new HttpError(400, "所选站点未启用搜索。");
+  if (requested.length) await recordSearchHistory(call, keyword, body.siteIds === undefined ? null : requested);
   const catalog = catalogRows(await call("webCatalog"));
   const hostMap = new Map(catalog.map(({ id, hosts }) => [id, hosts]));
   const results = [];
@@ -129,6 +133,14 @@ export async function dispatch(method, pathname, body, connect) {
     }
   }
   switch (route) {
+    case "GET /api/history/search":
+    case "POST /api/history/search/remove": return dispatchSearchHistory(route, body, connect);
+    case "GET /api/history/download":
+    case "POST /api/history/download/page":
+    case "POST /api/history/download/remove":
+    case "POST /api/history/download/setting": return dispatchDownloadHistory(route, body, connect);
+    case "GET /api/sites/manage":
+    case "POST /api/sites/remove": return dispatchSiteManagement(method, pathname, body, connect);
     case "GET /api/user-data": return userData(await connect());
     case "POST /api/user-data/refresh": return userData(await connect(), body);
     case "GET /api/backup":
@@ -150,11 +162,16 @@ export async function dispatch(method, pathname, body, connect) {
       if (!isId(siteId) || typeof allowSearch !== "boolean" || typeof offline !== "boolean") throw invalid();
       const call = await connect();
       const patch = { siteId, allowSearch, offline };
+      if (Object.hasOwn(body, "existing")) {
+        if (typeof body.existing !== "boolean") throw invalid();
+        patch.existing = body.existing;
+      }
       if (Object.hasOwn(body, "inputSetting")) {
         const catalog = catalogRows(await call("webCatalog"));
         patch.inputSetting = credentialEdits(body.inputSetting, catalog.find((site) => site.id === siteId));
       }
-      await call("webSaveSite", patch);
+      const saved = await call("webSaveSite", patch);
+      if (saved?.error === "changed") throw new HttpError(409, "站点列表已更改，请刷新后重试。");
       return { ok: true };
     }
     case "POST /api/cookies": {

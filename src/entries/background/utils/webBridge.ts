@@ -7,6 +7,10 @@ import { cloudSettings, cookiesForSites, parseCookieHeader } from "./webCookies.
 import { restoreWebSites } from "./webBackup.ts";
 import { webUserData, webRefreshUserData } from "./webUserData.ts";
 import { webDownloaderMethods } from "./webDownloaders.ts";
+import { webSearchHistoryMethods } from "./webSearchHistory.ts";
+import { webDownloadHistory } from "./webDownloadHistory.ts";
+import { webManagedSites, webRemoveSite } from "./webSiteManagement.ts";
+import { withSiteMetadataLock } from "../../shared/siteMetadataLock.ts";
 
 const CLOUD_KEY = "ptd_web_cookiecloud";
 const MAX_DOWNLOAD = 4 * 1024 * 1024;
@@ -52,58 +56,65 @@ async function listSites() {
 
 async function saveSite(input: Record<string, unknown>) {
   const id = siteId(input);
-  if (typeof input.allowSearch !== "boolean" || typeof input.offline !== "boolean") throw new Error("站点开关无效");
+  const { allowSearch, offline } = input;
+  if (typeof allowSearch !== "boolean" || typeof offline !== "boolean") throw new Error("站点开关无效");
   // Use the same defaults as the extension's Add Site dialog.
   const defaults = await sendMessage("getSiteUserConfig", { siteId: id });
-  const state = await metadata();
-  const site = { ...defaults, ...state.sites[id], allowSearch: input.allowSearch, isOffline: input.offline };
-  const def = siteMetadataIndex[id];
-  const fields = def.inputFields ?? [];
-  const settings = { ...site.inputSetting };
-  if (input.inputSetting !== undefined) {
-    const updates = input.inputSetting;
-    if (
-      !updates ||
-      typeof updates !== "object" ||
-      Array.isArray(updates) ||
-      ![Object.prototype, null].includes(Object.getPrototypeOf(updates))
-    )
-      throw new Error("站点输入字段格式无效");
-    for (const [name, value] of Object.entries(updates)) {
+  return withSiteMetadataLock(async () => {
+    const state = await metadata();
+    if (input.existing !== undefined && typeof input.existing !== "boolean") throw new Error("站点操作无效");
+    if (typeof input.existing === "boolean" && input.existing !== Object.hasOwn(state.sites, id)) {
+      return { error: "changed" };
+    }
+    const site = { ...defaults, ...state.sites[id], allowSearch, isOffline: offline };
+    const def = siteMetadataIndex[id];
+    const fields = def.inputFields ?? [];
+    const settings = { ...site.inputSetting };
+    if (input.inputSetting !== undefined) {
+      const updates = input.inputSetting;
       if (
-        Object.hasOwn(Object.prototype, name) ||
-        name === "prototype" ||
-        !fields.some((field) => field.name === name) ||
-        typeof value !== "string" ||
-        new TextEncoder().encode(value).length > 4096 ||
-        /[\u0000-\u001f\u007f-\u009f]/.test(value)
+        !updates ||
+        typeof updates !== "object" ||
+        Array.isArray(updates) ||
+        ![Object.prototype, null].includes(Object.getPrototypeOf(updates))
       )
-        throw new Error("站点输入字段无效");
-      if (value.trim()) settings[name] = value;
+        throw new Error("站点输入字段格式无效");
+      for (const [name, value] of Object.entries(updates)) {
+        if (
+          Object.hasOwn(Object.prototype, name) ||
+          name === "prototype" ||
+          !fields.some((field) => field.name === name) ||
+          typeof value !== "string" ||
+          new TextEncoder().encode(value).length > 4096 ||
+          /[\u0000-\u001f\u007f-\u009f]/.test(value)
+        )
+          throw new Error("站点输入字段无效");
+        if (value.trim()) settings[name] = value;
+      }
     }
-  }
-  if (
-    input.allowSearch &&
-    !input.offline &&
-    fields.some(
-      ({ required, name }) =>
-        required && !(Object.hasOwn(settings, name) && typeof settings[name] === "string" && settings[name].trim()),
-    )
-  ) {
-    throw new Error("启用搜索前请填写所有必填站点字段");
-  }
-  site.inputSetting = settings;
-  state.sites[id] = site;
-  state.siteNameMap[id] = site.merge?.name || def.name;
-  for (const url of [...def.urls, ...(def.legacyUrls ?? []), ...(def.trackerUrls ?? [])]) {
-    try {
-      state.siteHostMap[new URL(url).host] = id;
-    } catch {
-      /* non-URL tracker definition */
+    if (
+      allowSearch &&
+      !offline &&
+      fields.some(
+        ({ required, name }) =>
+          required && !(Object.hasOwn(settings, name) && typeof settings[name] === "string" && settings[name].trim()),
+      )
+    ) {
+      throw new Error("启用搜索前请填写所有必填站点字段");
     }
-  }
-  await extStorage.setItem("metadata", state);
-  return { ok: true };
+    site.inputSetting = settings;
+    state.sites[id] = site;
+    state.siteNameMap[id] = site.merge?.name || def.name;
+    for (const url of [...def.urls, ...(def.legacyUrls ?? []), ...(def.trackerUrls ?? [])]) {
+      try {
+        state.siteHostMap[new URL(url).host] = id;
+      } catch {
+        /* non-URL tracker definition */
+      }
+    }
+    await extStorage.setItem("metadata", state);
+    return { ok: true };
+  });
 }
 
 async function writeCookies(cookies: chrome.cookies.SetDetails[]) {
@@ -189,6 +200,8 @@ async function syncCloud() {
 const methods = new Map<string, (input: Record<string, unknown>) => Promise<unknown>>([
   ["webCatalog", catalog],
   ["webSites", listSites],
+  ["webManagedSites", webManagedSites],
+  ["webRemoveSite", webRemoveSite],
   ["webSaveSite", saveSite],
   ["webImportCookies", importCookies],
   ["webCloudConfig", saveCloud],
@@ -197,11 +210,15 @@ const methods = new Map<string, (input: Record<string, unknown>) => Promise<unkn
   ["webUserData", webUserData],
   ["webRefreshUserData", webRefreshUserData],
   ...webDownloaderMethods,
+  ...webSearchHistoryMethods,
+  ["webDownloadHistory", webDownloadHistory],
 ]);
 // Reads wait for pending configuration writes, then independent site requests can run together.
 const readMethods = new Set([
   "webCatalog",
   "webSites",
+  "webManagedSites",
+  "webSearchHistoryList",
   "webUserData",
   "webSearchTorrents",
   "webListDownloaders",

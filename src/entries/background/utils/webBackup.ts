@@ -3,6 +3,7 @@ import { siteMetadataIndex } from "@ptd/site/metadataIndex";
 import { sendMessage } from "@/messages.ts";
 import { createMetadataDefaults } from "@/shared/metadataDefaults.ts";
 import { extStorage } from "@/storage.ts";
+import { withSiteMetadataLock } from "../../shared/siteMetadataLock.ts";
 
 interface BackupSite {
   id: string;
@@ -58,9 +59,9 @@ export async function restoreWebSites(input: Record<string, unknown>) {
   const rows = validateSites(input.sites);
   if (new TextEncoder().encode(JSON.stringify(rows)).byteLength > 65536) throw new Error("备份文件过大");
   const apply = input.mode === "apply";
-  let state = await readMetadata();
   const defaults = new Map<string, ISiteUserConfig>();
   if (apply) {
+    const state = await readMetadata();
     const missing = rows.filter(({ id }) => !Object.hasOwn(state.sites, id));
     // Fetch the extension's exact Add Site defaults before staging any writes.
     for (let i = 0; i < missing.length; i += 8) {
@@ -72,8 +73,13 @@ export async function restoreWebSites(input: Record<string, unknown>) {
         }),
       );
     }
-    if (missing.length) state = await readMetadata();
   }
+  const merge = () => mergeBackupSites(rows, defaults, apply);
+  return apply ? withSiteMetadataLock(merge) : merge();
+}
+
+async function mergeBackupSites(rows: BackupSite[], defaults: Map<string, ISiteUserConfig>, apply: boolean) {
+  const state = await readMetadata();
   const next = {
     ...state,
     sites: { ...state.sites },
@@ -122,7 +128,6 @@ export async function restoreWebSites(input: Record<string, unknown>) {
       if (host && !Object.hasOwn(next.siteHostMap, host)) next.siteHostMap[host] = row.id;
     }
   }
-  // The native dispatcher serializes this transaction with other Web writes.
   if (apply && rows.length) await extStorage.setItem("metadata", next);
   return summary;
 }

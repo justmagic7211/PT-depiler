@@ -25,6 +25,23 @@ export interface IPtdDBSchemaV2 extends IPtdDBSchemaV1 {
 }
 
 export interface IPtdDBSchema extends IPtdDBSchemaV2 {
+  download_history: IPtdDBSchemaV2["download_history"] & {
+    indexes: { byTime: [number, number] };
+  };
+  web_download_history: {
+    key: string;
+    value: {
+      id: string;
+      downloadAt: number;
+      title: string;
+      siteId: string;
+      downloaderId: string;
+      downloaderName: string;
+      status: "unknown" | "sent" | "duplicate" | "failed";
+      operation?: string;
+    };
+    indexes: { byTime: [number, string]; byOperation: string };
+  };
   favicon: {
     key: TSiteKey;
     value: string;

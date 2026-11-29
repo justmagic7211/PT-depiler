@@ -6,6 +6,50 @@ on:
 permissions:
   contents: read
 jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PTD_TEST_BROWSER: /usr/bin/google-chrome
+      HUSKY: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: npm install -g pnpm@12.18.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:web
+      - run: node web-tests/browser-smoke.mjs
+      - run: node web-tests/download-history-run.mjs
+      - run: node web-tests/parser-run.mjs
+      - run: node web-tests/browser-proxy.mjs
+  edge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test the Edge desktop and the same profile through the Web bridge
+        shell: bash
+        env:
+          COMPOSE_FILE: compose.edge.yaml
+          PTD_PROXY_SERVER: http://127.0.0.1:18777
+          PTD_PROXY_BYPASS: "localhost;127.0.0.1"
+        run: |
+          export PTD_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          export PTD_DESKTOP_PASSWORD="$(openssl rand -hex 24)"
+          trap 'docker compose logs --tail=45; docker compose down --volumes' EXIT
+          docker compose up --build --wait --wait-timeout 240
+          node deploy/smoke.mjs
+          docker compose exec -T pt-depiler ptd-node /opt/ptd/edge/check-runtime.mjs
+          docker compose exec -T pt-depiler ptd-node --input-type=module - < deploy/smoke-browser-proxy.mjs
+          docker compose stop
+          docker compose up --wait --wait-timeout 240
+          PTD_SMOKE_MODE=restore node deploy/smoke.mjs
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 35
