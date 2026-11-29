@@ -37,7 +37,7 @@ HTTP 适合可信局域网。跨网络使用时，请在反向代理启用 HTTPS
 
 可以继续使用同一套 Docker Compose 部署。若希望直接连接本机的 Chromium 系浏览器，按以下步骤安装。新机器建议使用专用浏览器配置，重新通过 CookieCloud 导入登录状态。浏览器的 Cookie 加密与操作系统有关，跨平台直接复制配置目录可能无法恢复登录。
 
-1. 安装 Git、Node 24 或更高、pnpm 12.18.0 和 Rust。克隆本分支，在 PT-depiler 目录运行 `pnpm install --frozen-lockfile`、`pnpm build:bridge`、`pnpm build:web`。
+1. 安装 Git、Node 26、pnpm 12.18.0 和 Rust。克隆本分支，在 PT-depiler 目录运行 `pnpm install --frozen-lockfile`、`pnpm build:bridge`、`pnpm build:web`。
 2. 克隆 `https://github.com/justmagic7211/ptd-cli.git`，切换到 `ccf4bee07402a1b11a9a7ba9b93a2f7e7151680b` 并执行 `cargo build --release --locked`。`ptd` 与 `ptd-host` 生成在 `target/release`，请将两者放在同一固定目录。
 3. 用刚构建的 `ptd` 运行 `ptd install --browser chrome --extension-id nepgkgeeaolkajdanjhgdpcemohmickc`。使用 Edge 时把 `chrome` 换为 `edge`。完全退出并重新打开目标浏览器。在扩展管理页开启开发者模式，选择“加载已解压的扩展”，选择 `dist-bridge`。
 4. 在 PT-depiler 目录设置环境变量 `PTD_ADMIN_PASSWORD`，运行 `pnpm start:web`，访问 **http://127.0.0.1:8080**。Windows PowerShell 用 `$env:PTD_ADMIN_PASSWORD = '你的随机密码'`，macOS 用 `export PTD_ADMIN_PASSWORD='你的随机密码'`。如需局域网访问该桌面服务，可显式设置 `PTD_BIND=0.0.0.0`。同时运行多个浏览器实例时，可用 `ptd status` 找到目标实例，将完整 ID 设为 `PTD_INSTANCE`。

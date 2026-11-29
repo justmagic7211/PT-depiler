@@ -6,7 +6,7 @@ RUN git init . && git remote add origin https://github.com/justmagic7211/ptd-cli
     && test "$(git rev-parse HEAD)" = "$PTD_CLI_REV" \
     && cargo test --locked && cargo build --release --locked --bin ptd-host
 
-FROM node:24-trixie AS build
+FROM node:26-trixie AS build
 WORKDIR /src
 ENV HUSKY=0
 RUN npm install -g pnpm@12.18.0
@@ -15,7 +15,7 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm build:bridge && pnpm build:web && pnpm test:web
 
-FROM node:24-trixie-slim
+FROM node:26-trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
     chromium chromium-sandbox xvfb xauth tini ca-certificates fonts-noto-cjk \
     && rm -rf /var/lib/apt/lists/*
