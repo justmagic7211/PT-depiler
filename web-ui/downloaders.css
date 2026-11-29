@@ -1,0 +1,59 @@
+.downloader-grid {
+  display: grid;
+  grid-template-columns: minmax(13rem, 1fr) minmax(0, 2fr);
+  gap: 1.2rem;
+  align-items: start;
+}
+.downloader-heading,
+.downloader-option,
+.send-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.downloader-heading,
+.downloader-option {
+  justify-content: space-between;
+}
+.downloader-option {
+  width: 100%;
+  border-radius: 0.8rem;
+  padding: 0.7rem 0.85rem;
+  background: transparent;
+  margin-top: 0.35rem;
+  color: var(--ink);
+  text-align: left;
+}
+.downloader-option small {
+  color: var(--muted);
+  display: block;
+}
+.downloader-option > span:last-child {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.downloader-option[aria-pressed="true"],
+.downloader-option:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.downloader-option:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.downloader-form {
+  margin-top: 1.25rem;
+}
+.send-torrent-dialog {
+  background: var(--glass-panel, white);
+  color: var(--ink);
+  padding: 1.4rem;
+  display: grid;
+  gap: 1rem;
+}
+.send-actions {
+  justify-content: flex-end;
+}
+@media (max-width: 760px) {
+  .downloader-grid {
+    grid-template-columns: 1fr;
+  }
+}

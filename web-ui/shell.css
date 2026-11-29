@@ -102,6 +102,10 @@
   color: var(--ink, #222536);
 }
 
+.ptd-nav .ptd-nav-more {
+  display: none;
+}
+.ptd-nav .ptd-nav-current,
 .ptd-nav button[aria-current="page"],
 .ptd-nav button[aria-current="page"]:enabled:hover {
   background: color-mix(in srgb, var(--accent, #7540d7) 14%, transparent);
@@ -266,7 +270,7 @@
     position: fixed;
     inset-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px));
     bottom: max(10px, env(safe-area-inset-bottom, 0px));
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 4px;
     width: auto;
     max-width: 424px;
@@ -281,6 +285,12 @@
       0 5px 25px #30345323;
   }
 
+  .ptd-nav .ptd-nav-secondary {
+    display: none;
+  }
+  .ptd-nav .ptd-nav-more {
+    display: inline-flex;
+  }
   .ptd-nav button {
     justify-content: center;
     flex-direction: column;

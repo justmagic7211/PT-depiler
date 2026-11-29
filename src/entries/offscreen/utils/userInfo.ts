@@ -64,7 +64,7 @@ export async function getSiteUserInfoResult(siteId: string) {
     const configStoreRaw = (await sendMessage("getExtStorage", "config")) as IConfigPiniaStorageSchema;
     let lastUserInfo = metadataStoreRaw?.lastUserInfo?.[siteId as string] ?? {};
     if (
-      !(configStoreRaw.userInfo.alwaysPickLastUserInfo ?? true) ||
+      !(configStoreRaw?.userInfo?.alwaysPickLastUserInfo ?? true) ||
       (lastUserInfo as IUserInfo).status !== EResultParseStatus.success
     ) {
       lastUserInfo = {} as IUserInfo;

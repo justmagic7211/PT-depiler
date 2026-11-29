@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { api, errorText, type Site } from "./api";
 import SiteIcon from "./SiteIcon.vue";
+import SendTorrent from "./SendTorrent.vue";
 
 const props = defineProps<{ sites: Site[] }>();
 defineEmits<{ configure: [] }>();
@@ -19,8 +20,9 @@ interface SearchResponse {
     seeders?: number;
     leechers?: number;
     detailUrl?: string;
+    downloadHandle?: string;
   }[];
-  sites: { siteId: string; status: string; count: number }[];
+  sites: { siteId: string; status: string; count: number; truncated?: boolean }[];
 }
 const found = ref<SearchResponse | null>(null);
 const query = ref("");
@@ -128,7 +130,8 @@ async function search() {
           :class="{ ok: s.status === 'success', issue: !['success', 'noResults', 'passParse'].includes(s.status) }"
         >
           {{ siteName(s.siteId) }} · {{ labels[s.status] || s.status
-          }}<span v-if="s.status === 'success'">（{{ s.count }}）</span>
+          }}<span v-if="s.truncated">（显示前 {{ s.count }} 条）</span
+          ><span v-else-if="s.status === 'success'">（{{ s.count }}）</span>
         </li>
       </ul>
       <div v-if="found.results.length" class="search-table-wrap">
@@ -140,6 +143,7 @@ async function search() {
               <th>大小</th>
               <th>做种</th>
               <th>下载中</th>
+              <th>操作</th>
             </tr>
           </thead>
           <tbody>
@@ -158,6 +162,10 @@ async function search() {
               <td data-label="大小">{{ size(item.size) }}</td>
               <td data-label="做种" class="seeders">{{ item.seeders ?? "—" }}</td>
               <td data-label="下载中">{{ item.leechers ?? "—" }}</td>
+              <td class="send-cell">
+                <SendTorrent v-if="item.downloadHandle" :site-id="item.siteId" :handle="item.downloadHandle" />
+                <span v-else aria-label="此条目无法发送">—</span>
+              </td>
             </tr>
           </tbody>
         </table>

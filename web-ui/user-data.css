@@ -1,0 +1,112 @@
+.user-data-header,
+.user-data-site {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.user-data-header {
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.user-data-header h1 {
+  margin: 0;
+}
+.user-data-notice,
+.user-data .error-message {
+  margin: 0 0 14px;
+}
+.user-data-retry {
+  margin-inline-start: 8px;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+}
+.user-data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.user-data-table th,
+.user-data-table td {
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+}
+.user-data-table thead th {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 13px;
+}
+.user-data-table tbody tr:last-child > * {
+  border-bottom: none;
+}
+.user-data-site {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.user-data-state {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.user-data-state.attention {
+  color: #953a20;
+}
+.user-data-time {
+  color: var(--muted);
+}
+.user-data-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-width: 980px) {
+  .user-data-table,
+  .user-data-table tbody {
+    display: block;
+  }
+  .user-data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .user-data-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    padding-block: 15px;
+    border-bottom: 1px solid var(--line);
+  }
+  .user-data-table tbody tr:first-child {
+    padding-top: 0;
+  }
+  .user-data-table tbody tr:last-child {
+    border: 0;
+    padding-bottom: 0;
+  }
+  .user-data-table th,
+  .user-data-table td {
+    padding: 0;
+    border: 0;
+  }
+  .user-data-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .user-data-table .user-data-action {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+  .user-data-time {
+    grid-column: 1 / -1;
+  }
+}

@@ -27,6 +27,7 @@ const output = await build({
   logLevel: "error",
   resolve: {
     alias: [
+      { find: /^(node:)?path$/, replacement: path.join(root, "src/extends/shims/path.ts") },
       { find: "@/messages.ts", replacement: "virtual:fixture-messaging" },
       { find: "@ptd", replacement: path.join(root, "src/packages") },
       { find: "~", replacement: path.join(root, "src") },
@@ -41,8 +42,9 @@ const output = await build({
       },
       load(id) {
         if (id === "\0virtual:fixture-messaging")
-          return `export async function sendMessage(method) {
+          return `export async function sendMessage(method, data) {
             if (!["updateDNRSessionRules", "removeDNRSessionRuleById"].includes(method)) throw new Error("Unexpected extension RPC in parser test");
+            globalThis.observeFixtureMessage?.(method, data);
           }`;
       },
     },

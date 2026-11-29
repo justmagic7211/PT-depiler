@@ -1,11 +1,9 @@
 import { BridgeError } from "./bridge.mjs";
-
-export class HttpError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
+import { userData } from "./user-data.mjs";
+import { dispatchBackup } from "./backup.mjs";
+import { dispatchDownloader } from "./downloaders.mjs";
+import { HttpError } from "./http-error.mjs";
+export { HttpError };
 
 const invalid = () => new HttpError(400, "请求参数无效。");
 const isId = (id) => typeof id === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(id);
@@ -63,7 +61,7 @@ function detailLink(raw, hosts) {
     const id = url.searchParams.get("id");
     if (/^\d{1,20}$/.test(id ?? "")) return url.origin + url.pathname + "?id=" + id;
   }
-  if (/^\/torrents\/\d{1,20}\/?$/.test(url.pathname)) return url.origin + url.pathname;
+  if (/^\/(torrents|detail)\/\d{1,20}\/?$/.test(url.pathname)) return url.origin + url.pathname;
   return "";
 }
 
@@ -86,7 +84,7 @@ async function search(call, body) {
   for (let start = 0; start < requested.length; start += 4) {
     const group = await Promise.all(requested.slice(start, start + 4).map(async (siteId) => {
       try {
-        const response = await call("getSiteSearchResult", { siteId, keyword });
+        const response = await call("webSearchTorrents", { siteId, keyword });
         const rawStatus = response?.status;
         const status = Number.isInteger(rawStatus) ? parseStatuses[rawStatus]
           : parseStatuses.includes(rawStatus) ? rawStatus : undefined;
@@ -97,14 +95,16 @@ async function search(call, body) {
           seeders: Number.isFinite(item.seeders) ? item.seeders : null,
           leechers: Number.isFinite(item.leechers) ? item.leechers : null,
           detailUrl: detailLink(item.url, hostMap.get(siteId) ?? []),
+          ...(typeof item.downloadHandle === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(item.downloadHandle)
+            ? { downloadHandle: item.downloadHandle } : {}),
         }));
-        return { siteId, status: status ?? "unknownError", items };
+        return { siteId, status: status ?? "unknownError", items, truncated: response?.truncated === true };
       } catch {
         return { siteId, status: "bridgeError", items: [] };
       }
     }));
-    for (const { siteId, status, items } of group) {
-      sites.push({ siteId, status, count: items.length });
+    for (const { siteId, status, items, truncated } of group) {
+      sites.push({ siteId, status, count: items.length, ...(truncated ? { truncated: true } : {}) });
       for (const item of items) results.push(item);
     }
   }
@@ -129,6 +129,14 @@ export async function dispatch(method, pathname, body, connect) {
     }
   }
   switch (route) {
+    case "GET /api/user-data": return userData(await connect());
+    case "POST /api/user-data/refresh": return userData(await connect(), body);
+    case "GET /api/backup":
+    case "POST /api/backup/preview":
+    case "POST /api/backup/restore": return dispatchBackup(method, pathname, body, connect);
+    case "GET /api/downloaders":
+    case "POST /api/downloaders":
+    case "POST /api/downloaders/send": return dispatchDownloader(route, body, connect);
     case "GET /api/catalog": return catalogRows(await (await connect())("webCatalog"));
     case "GET /api/sites": {
       const call = await connect();

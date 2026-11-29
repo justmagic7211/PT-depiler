@@ -4,6 +4,9 @@ import { sendMessage } from "@/messages.ts";
 import { createMetadataDefaults } from "@/shared/metadataDefaults.ts";
 import { extStorage } from "@/storage.ts";
 import { cloudSettings, cookiesForSites, parseCookieHeader } from "./webCookies.ts";
+import { restoreWebSites } from "./webBackup.ts";
+import { webUserData, webRefreshUserData } from "./webUserData.ts";
+import { webDownloaderMethods } from "./webDownloaders.ts";
 
 const CLOUD_KEY = "ptd_web_cookiecloud";
 const MAX_DOWNLOAD = 4 * 1024 * 1024;
@@ -190,6 +193,20 @@ const methods = new Map<string, (input: Record<string, unknown>) => Promise<unkn
   ["webImportCookies", importCookies],
   ["webCloudConfig", saveCloud],
   ["webCloudSync", syncCloud],
+  ["webRestoreSites", restoreWebSites],
+  ["webUserData", webUserData],
+  ["webRefreshUserData", webRefreshUserData],
+  ...webDownloaderMethods,
+]);
+// Reads wait for pending configuration writes, then independent site requests can run together.
+const readMethods = new Set([
+  "webCatalog",
+  "webSites",
+  "webUserData",
+  "webSearchTorrents",
+  "webListDownloaders",
+  "webPrepareTorrent",
+  "webTorrentChunk",
 ]);
 let writes = Promise.resolve();
 export function dispatchWebMethod(method: string, params: unknown): Promise<unknown> | undefined {
@@ -199,7 +216,7 @@ export function dispatchWebMethod(method: string, params: unknown): Promise<unkn
     string,
     unknown
   >;
-  if (method === "webCatalog" || method === "webSites") return writes.then(() => run(args));
+  if (readMethods.has(method)) return writes.then(() => run(args));
   const result = writes.then(() => run(args));
   writes = result.then(
     () => {},

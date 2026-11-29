@@ -3,6 +3,8 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { once } from "node:events";
+import { createServer } from "node:http";
+import { randomUUID } from "node:crypto";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -17,6 +19,20 @@ const rows = [
   { id: "beta", name: "Beta", allowSearch: true, offline: false },
 ];
 const calls = [];
+const handle = randomUUID();
+const transfer = randomUUID();
+const metainfo = Buffer.from("d4:infod6:lengthi1e4:name1:x12:piece lengthi16384e6:pieces20:abcdefghijklmnopqrstee");
+let client, submissions = 0;
+const recorder = createServer(async (req,res) => {
+  if(req.method !== "POST" || req.url !== "/transmission/rpc") { res.writeHead(404).end(); return; }
+  const chunks=[];
+  for await (const part of req) chunks.push(part);
+  const body=JSON.parse(Buffer.concat(chunks));
+  if(body.method !== "torrent-add" || body.arguments?.metainfo !== metainfo.toString("base64")) {res.writeHead(400).end(); return;}
+  submissions++;
+  res.setHeader("Content-Type","application/json");
+  res.end(JSON.stringify({result:"success",arguments:{"torrent-added":{id:1}}}));
+});
 const tokenField = { name: "token", label: "Token", hint: "在控制台-实验室获取存取令牌并填入此处", required: true };
 const optionalField = { name: "passkey", label: "Passkey", hint: "", required: false };
 let ready = false;
@@ -28,6 +44,19 @@ async function connect() {
   return async (method, params) => {
     calls.push({ method, params });
     if (method === "webSites") return rows;
+    if (method === "webUserData") return rows.map(row => ({ siteId:row.id,
+      status:row.id === "alpha" ? "ok" : "offline", uploaded:1024, downloaded:512, ratio:2, seeding:7, updatedAt:1700000000000 }));
+    if (method === "webRefreshUserData") return {siteId:params.siteId,status:"ok",uploaded:2048,downloaded:512,ratio:4,seeding:8,updatedAt:1700000010000};
+    if (method === "webRestoreSites") return {added:0,updated:0,unchanged:params.sites.length,needsCredentials:[]};
+    if (method === "webListDownloaders") return [client];
+    if (method === "webPrepareTorrent") {
+      assert.deepEqual(params, {siteId:"alpha",handle,downloaderId:client.id});
+      return {transfer,size:metainfo.length,client};
+    }
+    if (method === "webTorrentChunk") {
+      assert.deepEqual(params,{transfer,index:0});
+      return {data:metainfo.toString("base64")};
+    }
     if (method === "webCatalog")
       return [...rows.slice(0, 2), { id: "mteam", name: "M-Team" }].map((site) => ({
         ...site,
@@ -51,10 +80,10 @@ async function connect() {
     if (method === "webImportCookies") return { count: 1 };
     if (method === "webCloudConfig") return { ok: true };
     if (method === "webCloudSync") return { count: 2 };
-    if (method === "getSiteSearchResult") {
+    if (method === "webSearchTorrents") {
       if (params.keyword === "empty") return { status: 8, data: [] };
       if (params.siteId === "beta") return { status: 7, data: [] };
-      return { status: 3, data: [{ id: 101, title: "Fixture title", size: 2048, seeders: 2, leechers: 0 }] };
+      return { status: 3, data: [{ id: 101, title: "Fixture title", size: 2048, seeders: 2, leechers: 0, downloadHandle:handle }] };
     }
     throw new Error("Unexpected fixture call");
   };
@@ -101,6 +130,11 @@ async function exercisePage() {
     await click("搜索");
     await text("Fixture title");
     await text("需要登录");
+    await click("发送到下载器");
+    await text("临时 Transmission");
+    await click("发送种子");
+    await text("种子已发送到下载器");
+    await click("关闭");
     await field("input[autocomplete=off]", "empty");
     await click("搜索");
     await text("本次搜索没有返回条目");
@@ -168,6 +202,23 @@ async function exercisePage() {
     }
     await click("立即同步");
     await text("同步完成，已导入 2 个 Cookie");
+    await click("我的数据");
+    await text("做种数");
+    await text("有数据");
+    await click("刷新 Alpha");
+    await text("Alpha · 有数据");
+    await click("刷新全部");
+    await text("刷新完成");
+    await click("备份恢复");
+    const upload = await until(() => document.querySelector('input[type=file]'), "backup file selector");
+    const dt = new DataTransfer();
+    const documentData={format:"pt-depiler-web-sites",version:1,sites:[{id:"alpha",allowSearch:true,offline:false}]};
+    dt.items.add(new File([JSON.stringify(documentData)], "sites.json", {type:"application/json"}));
+    upload.files=dt.files;
+    upload.dispatchEvent(new Event("change", {bubbles:true}));
+    await text("恢复预览");
+    await click("确认合并恢复");
+    await text("恢复完成");
     await click("退出登录");
     await text("管理员登录");
     document.documentElement.dataset.smoke = "passed";
@@ -180,6 +231,9 @@ const scratch = await mkdtemp(path.join(tmpdir(), "ptd-browser-smoke-"));
 const directory = path.join(scratch, "site");
 const service = createWebServer({ password: "fixture-password", directory, connect });
 try {
+  recorder.listen(0,"127.0.0.1");
+  await once(recorder,"listening");
+  client={id:"fixture-client",name:"临时 Transmission",type:"Transmission",address:"http://127.0.0.1:"+recorder.address().port,enabled:true};
   await cp(fileURLToPath(new URL("../dist-web/", import.meta.url)), directory, { recursive: true });
   const html = path.join(directory, "index.html");
   const entry = await readFile(html, "utf8");
@@ -203,6 +257,7 @@ try {
     { timeout: 90000, maxBuffer: 4 * 1024 * 1024, windowsHide: true },
   );
   assert.equal(stdout.match(/<html[^>]* data-smoke="([^"]+)"/)?.[1], "passed");
+  assert.equal(submissions,1);
   const saves = calls.filter((call) => call.method === "webSaveSite");
   assert.equal(saves.length, 2);
   assert.deepEqual({ ...saves[0].params.inputSetting }, { token: "fixture-site-token", passkey: "fixture-site-passkey" });
@@ -221,9 +276,11 @@ try {
     ],
   );
   console.log(
-    "Browser smoke passed: login, reconnect, partial and empty searches, site setup, Cookie import, CookieCloud sync, logout.",
+    "Browser smoke passed: login, reconnect, search, site setup, CookieCloud, torrent delivery, statistics refresh, backup preview and restore, logout.",
   );
 } finally {
+  recorder.closeAllConnections();
+  if(recorder.listening) await new Promise(resolve=>recorder.close(resolve));
   service.closeAllConnections();
   if (service.listening) await new Promise((resolve) => service.close(resolve));
   if (path.dirname(scratch) === path.resolve(tmpdir()) && path.basename(scratch).startsWith("ptd-browser-smoke-")) {

@@ -1,16 +1,22 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { defineAsyncComponent, onMounted, ref } from "vue";
 import { api, errorText, type CatalogEntry, type Site } from "./api";
 import Search from "./Search.vue";
 import Sites from "./Sites.vue";
 import CookieCloud from "./CookieCloud.vue";
+const UserData = defineAsyncComponent(() => import("./UserData.vue"));
+const Downloaders = defineAsyncComponent(() => import("./Downloaders.vue"));
+const Backup = defineAsyncComponent(() => import("./Backup.vue"));
 
 defineProps<{ loggingOut: boolean; logoutError: string }>();
 defineEmits<{ logout: [] }>();
 const pages = [
   { title: "聚合搜索", icon: "mdi-magnify" },
+  { title: "我的数据", icon: "mdi-chart-box-outline" },
   { title: "站点管理", icon: "mdi-earth" },
+  { title: "下载器", icon: "mdi-download-network-outline" },
   { title: "CookieCloud", icon: "mdi-cloud-sync-outline" },
+  { title: "备份恢复", icon: "mdi-backup-restore" },
 ] as const;
 const current = ref<(typeof pages)[number]["title"]>("聚合搜索");
 const sites = ref<Site[]>([]);
@@ -56,14 +62,38 @@ async function refreshSites() {
       </div>
       <nav class="ptd-nav" aria-label="主导航">
         <button
-          v-for="page in pages"
+          v-for="(page, index) in pages"
           :key="page.title"
           type="button"
+          :class="{ 'ptd-nav-secondary': index >= 3 }"
           :aria-current="current === page.title ? 'page' : undefined"
           @click="current = page.title"
         >
           <v-icon :icon="page.icon" size="21" aria-hidden="true" /><span>{{ page.title }}</span>
         </button>
+        <v-menu location="top end" :offset="10">
+          <template #activator="{ props }">
+            <button
+              type="button"
+              class="ptd-nav-more"
+              v-bind="props"
+              :class="{ 'ptd-nav-current': pages.slice(3).some((page) => page.title === current) }"
+            >
+              <v-icon icon="mdi-dots-horizontal" size="21" aria-hidden="true" /><span>更多</span>
+            </button>
+          </template>
+          <v-list density="comfortable" aria-label="更多功能">
+            <v-list-item
+              v-for="page in pages.slice(3)"
+              :key="page.title"
+              :title="page.title"
+              :prepend-icon="page.icon"
+              :active="current === page.title"
+              color="primary"
+              @click="current = page.title"
+            />
+          </v-list>
+        </v-menu>
       </nav>
       <div class="ptd-connection">
         <span class="ptd-light" aria-hidden="true" :class="{ online: connected && !busy }"></span>
@@ -93,6 +123,9 @@ async function refreshSites() {
       <template v-else-if="connected">
         <Search v-if="current === '聚合搜索'" :sites="sites" @configure="current = '站点管理'" />
         <Sites v-else-if="current === '站点管理'" :sites="sites" :catalog="catalog" @updated="refreshSites" />
+        <UserData v-else-if="current === '我的数据'" :sites="sites" @configure="current = '站点管理'" />
+        <Downloaders v-else-if="current === '下载器'" />
+        <Backup v-else-if="current === '备份恢复'" @updated="refreshSites" />
         <CookieCloud v-else />
       </template>
     </main>

@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
@@ -16,6 +16,19 @@ const mime = new Map(Object.entries({
 const token = () => randomBytes(32).toString("base64url");
 const digest = (value) => createHash("sha256").update(value).digest();
 const ttl = 8 * 60 * 60 * 1000;
+
+function signedHandle(key, siteId, handle) {
+  const signature = createHmac("sha256", key).update(siteId + "\0" + handle).digest("base64url");
+  return handle + "." + signature;
+}
+
+function verifyHandle(key, { siteId, handle }) {
+  if (typeof siteId === "string" && typeof handle === "string" && /^[a-f0-9-]{36}\.[A-Za-z0-9_-]{43}$/i.test(handle)) {
+    const id = handle.slice(0, 36);
+    if (timingSafeEqual(Buffer.from(handle), Buffer.from(signedHandle(key, siteId, id)))) return id;
+  }
+  throw new HttpError(410, "这个搜索结果已失效，请重新搜索。");
+}
 
 async function jsonBody(req) {
   if (req.headers["content-type"]?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
@@ -114,7 +127,7 @@ export function createWebServer({ password, connect = createBridge(), directory 
         if (sessions.size >= 128) sessions.delete(sessions.keys().next().value);
         const id = token();
         const csrf = token();
-        sessions.set(id, { csrf, expires: Date.now() + ttl });
+        sessions.set(id, { csrf, downloadKey: randomBytes(32), expires: Date.now() + ttl });
         res.setHeader("set-cookie", `ptd_session=${id}; Max-Age=${ttl / 1000}${cookieFlags}`);
         return json(res, 200, { authenticated: true, csrf });
       }
@@ -126,7 +139,14 @@ export function createWebServer({ password, connect = createBridge(), directory 
         res.setHeader("set-cookie", "ptd_session=; Max-Age=0" + cookieFlags);
         return json(res, 200, { authenticated: false });
       }
-      json(res, 200, await dispatch(req.method, pathname, body, connect));
+      if (route === "POST /api/downloaders/send") body.handle = verifyHandle(session.downloadKey, body);
+      const result = await dispatch(req.method, pathname, body, connect);
+      if (route === "POST /api/search") {
+        for (const row of result.results) {
+          if (row.downloadHandle) row.downloadHandle = signedHandle(session.downloadKey, row.siteId, row.downloadHandle);
+        }
+      }
+      json(res, 200, result);
     } catch (err) {
       if (res.headersSent || res.destroyed) return;
       if (err instanceof HttpError) return json(res, err.status, { error: err.message });

@@ -1,6 +1,6 @@
 FROM rust:1-trixie AS native
 WORKDIR /src
-ARG PTD_CLI_REV=ccf4bee07402a1b11a9a7ba9b93a2f7e7151680b
+ARG PTD_CLI_REV=634eb11597ba7a1c0753ed51f8cb777dcecc653b
 RUN git init . && git remote add origin https://github.com/justmagic7211/ptd-cli.git \
     && git fetch --depth 1 origin "$PTD_CLI_REV" && git checkout --detach FETCH_HEAD \
     && test "$(git rev-parse HEAD)" = "$PTD_CLI_REV" \

@@ -7,6 +7,7 @@ import MTeam, { siteMetadata as mteam } from "../src/packages/site/definitions/m
 import { pickSiteMetadataIndexEntry } from "../src/packages/site/utils/metadataIndex.ts";
 import { verifyPiggo } from "./piggo-fixture.js";
 import { verifyHDArea } from "./hdarea-fixture.js";
+import { verifyDownloaderFiles } from "./downloader-fixture.js";
 
 const fixtures = [
   [
@@ -121,6 +122,7 @@ async function run() {
   if (!seen) throw new Error("M-Team search transport did not receive the configured token");
   await verifyPiggo();
   await verifyHDArea();
+  await verifyDownloaderFiles();
   return verified.concat("M-Team", "Piggo", "HDArea").join(", ");
 }
 

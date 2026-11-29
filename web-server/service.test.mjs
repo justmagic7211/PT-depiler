@@ -18,6 +18,7 @@ async function fixture(t) {
   await writeFile(path.join(directory, id + ".json"), JSON.stringify({ instanceId: id, socketPath: "ignored" }));
   await writeFile(path.join(directory, "index.html"), "<!doctype html><title>PTD</title>");
   const calls = [];
+  const handle = randomUUID();
   const rows = [{ id: "one", allowSearch: true }, { id: "two", allowSearch: true }, { id: "offline", offline: true }];
   const bridge = net.createServer((socket) => {
     let line = "";
@@ -43,12 +44,13 @@ async function fixture(t) {
       else if (method === "webSaveSite" && params.inputSetting?.passkey === "reject-private-marker") {
         error = { code: "EXTENSION_ERROR", message: params.inputSetting.passkey };
       }
-      else if (method === "getSiteSearchResult" && params.siteId === "one") result = {
+      else if (method === "webSearchTorrents" && params.siteId === "one") result = {
         status: 3, data: [{
-          id: 345, title: "A", size: 1024, link: "private-marker", url: "https://example.invalid/details.php?id=345&passkey=private-marker",
+          id: 345, title: "A", size: 1024, downloadHandle: handle, link: "private-marker", url: "https://example.invalid/details.php?id=345&passkey=private-marker",
         }, { id: 789, title: "B", url: "https://other.invalid/torrents/2" }],
       };
-      else if (method === "getSiteSearchResult") error = { code: "EXTENSION_ERROR", message: "private-marker" };
+      else if (method === "webSearchTorrents") error = { code: "EXTENSION_ERROR", message: "private-marker" };
+      else if (method === "webPrepareTorrent") result = { error: "client" };
       else if (method === "webImportCookies" || method === "webCloudSync") result = { count: 2 };
       else result = { ok: true };
       socket.end(JSON.stringify({ type: "response", id, result, error }) + "\n");
@@ -118,10 +120,27 @@ test("aggregate filters offline sites, preserves partial results and removes tok
   assert.deepEqual(body.sites, [{ siteId: "one", status: "success", count: 2 }, { siteId: "two", status: "bridgeError", count: 0 }]);
   assert.equal(body.results[0].detailUrl, "https://example.invalid/details.php?id=345");
   assert.equal(body.results[1].detailUrl, "");
-  assert.deepEqual(calls.filter((c) => c.method === "getSiteSearchResult").map((c) => c.params).sort((a,b) => a.siteId.localeCompare(b.siteId)), [
+  assert.deepEqual(calls.filter((c) => c.method === "webSearchTorrents").map((c) => c.params).sort((a,b) => a.siteId.localeCompare(b.siteId)), [
     { siteId: "one", keyword: "test" }, { siteId: "two", keyword: "test" },
   ]);
   assert.equal((await request("/api/search", { keyword: "t", siteIds: ["offline"] })).status, 400);
+});
+
+test("only the session and site that returned a search result can submit it", async (t) => {
+  const { request, login, calls } = await fixture(t);
+  await login();
+  const { results } = await (await request("/api/search", { keyword: "test", siteIds: ["one"] })).json();
+  const handle = results[0].downloadHandle;
+  const send = (siteId, value) => request("/api/downloaders/send", { siteId, handle: value, downloaderId: "fixture" });
+  assert.equal((await send("one", handle)).status, 409); // Reaches the fixture's disabled client.
+  const prepare = calls.filter((call) => call.method === "webPrepareTorrent");
+  assert.equal(prepare.length, 1);
+  assert.equal((await send("one", prepare[0].params.handle)).status, 410);
+  assert.equal((await send("two", handle)).status, 410);
+  await request("/api/logout", {});
+  await login();
+  assert.equal((await send("one", handle)).status, 410);
+  assert.equal(calls.filter((call) => call.method === "webPrepareTorrent").length, 1);
 });
 
 test("site credentials are write-only, declared per site, and merged only when submitted", async (t) => {

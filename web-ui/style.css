@@ -309,6 +309,15 @@ h2 {
 .search-results .seeders {
   color: #187153;
 }
+.search-results .send-cell {
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .search-results td.send-cell {
+    grid-column: 1 / -1;
+    margin-top: 4px;
+  }
+}
 @media (max-width: 1080px) {
   .search-grid {
     grid-template-columns: minmax(0, 1.45fr) minmax(175px, 1fr);

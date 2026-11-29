@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
+import { registerHooks, stripTypeScriptTypes } from "node:module";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 // Load the production service worker handlers with a fresh profile and a small
@@ -7,7 +8,10 @@ import test from "node:test";
 const shared = new URL("../src/entries/shared/metadataDefaults.ts", import.meta.url).href;
 const cryptoModule = new URL("../src/packages/utils/crypto.ts", import.meta.url).href;
 const source = (code) => "data:text/javascript," + encodeURIComponent(code);
+const siteTypes = await readFile(new URL("../src/packages/site/types/base.ts", import.meta.url), "utf8");
 const aliases = new Map([
+  ["./offscreen.ts", source("export async function setupOffscreenDocument() {}")],
+  ["@ptd/site/types/base", source(stripTypeScriptTypes(siteTypes, { mode: "transform" }))],
   ["@ptd/utils/crypto.ts", cryptoModule],
   ["@/shared/metadataDefaults.ts", shared],
   [
