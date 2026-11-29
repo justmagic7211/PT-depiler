@@ -45,11 +45,13 @@ jobs:
           trap 'docker compose logs --tail=45; docker compose down --volumes' EXIT
           docker compose up --build --wait --wait-timeout 240
           node deploy/smoke.mjs
-          docker compose exec -T pt-depiler ptd-node /opt/ptd/edge/check-runtime.mjs
-          docker compose exec -T pt-depiler ptd-node --input-type=module - < deploy/smoke-browser-proxy.mjs
+          result=0
+          docker compose exec -T pt-depiler ptd-node /opt/ptd/edge/check-runtime.mjs || result=1
+          docker compose exec -T pt-depiler ptd-node --input-type=module - < deploy/smoke-browser-proxy.mjs || result=1
           docker compose stop
           docker compose up --wait --wait-timeout 240
           PTD_SMOKE_MODE=restore node deploy/smoke.mjs
+          exit "$result"
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 35
