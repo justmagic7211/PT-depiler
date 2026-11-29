@@ -76,6 +76,20 @@ test("qBittorrent logs in, sends a multi-frame file, excludes site URLs and does
   assert.ok(!add.body.includes('name="urls"') && !add.body.includes(client.password));
 });
 
+test("qBittorrent 5.2 accepts port-scoped login cookies and JSON add confirmations", async (t) => {
+  const remote = await fakeServer(t, ({ url }, res) => {
+    if (url.endsWith("/auth/login")) {
+      res.writeHead(204, { "Set-Cookie": "QBT_SID_8080=fixture-session; HttpOnly" });
+      res.end();
+    } else {
+      res.end(JSON.stringify({ success_count: 1, failure_count: 0, pending_count: 0 }));
+    }
+  });
+  const result = await sendMetainfo({ ...client, address: remote.address }, Buffer.from("fixture"));
+  assert.equal(result.ok, true);
+  assert.equal(remote.requests[1].headers.cookie, "QBT_SID_8080=fixture-session");
+});
+
 test("Transmission sends just metainfo, handles one 409 and reports duplicates", async (t) => {
   const remote = await fakeServer(t, ({ headers }, res) => {
     if (!headers["x-transmission-session-id"]) {

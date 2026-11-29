@@ -58,9 +58,10 @@ export async function sendMetainfo(config, bytes, request = fetch) {
         const login = await post(address + "/api/v2/auth/login", headers, new URLSearchParams({ username, password }));
         const sid = login.headers
           .getSetCookie()
-          .map((cookie) => /^(SID=[a-zA-Z0-9._~-]{1,512})(?:;|$)/i.exec(cookie)?.[1])
+          .map((cookie) => /^((?:SID|QBT_SID_\d{1,5})=[a-zA-Z0-9._~+/=-]{1,512})(?:;|$)/.exec(cookie)?.[1])
           .find(Boolean);
-        if (!login.ok || (await responseText(login)).trim() !== "Ok." || !sid) throw rejected();
+        const reply = (await responseText(login)).trim();
+        if (!login.ok || (reply !== "Ok." && !(login.status === 204 && !reply)) || !sid) throw rejected();
         headers.Cookie = sid;
       } catch {
         throw rejected();
